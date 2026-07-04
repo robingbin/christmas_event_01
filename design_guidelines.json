@@ -1,0 +1,90 @@
+{
+  "theme": "LIGHT_AND_DARK_HYBRID",
+  "archetype": "Tasteful Christmas (Organic & Earthy + Luxury Blend)",
+  "color_palette": {
+    "primary": "#0B3B24",
+    "secondary": "#9E1B22",
+    "accent": "#D4AF37",
+    "background_light": "#FDFBF7",
+    "background_dark": "#0A1F14",
+    "text_primary": "#1A2B22",
+    "text_secondary": "#4A5D52",
+    "text_light": "#FDFBF7"
+  },
+  "typography": {
+    "heading_font": "Playfair Display",
+    "body_font": "Outfit",
+    "hierarchy": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tight font-bold font-serif",
+      "h2": "text-3xl sm:text-4xl tracking-tight font-semibold font-serif",
+      "h3": "text-xl sm:text-2xl font-medium font-serif",
+      "body": "text-base leading-relaxed font-sans"
+    }
+  },
+  "ui_components": {
+    "cards": "bg-white/90 backdrop-blur-md rounded-2xl shadow-sm border border-[#D4AF37]/20 p-6 md:p-8",
+    "cards_dark": "bg-[#0B3B24]/60 backdrop-blur-xl rounded-3xl shadow-2xl border border-[#D4AF37]/30 p-8",
+    "buttons": {
+      "primary": "bg-[#0B3B24] text-[#FDFBF7] hover:bg-[#0A1F14] rounded-xl px-6 py-3 font-medium transition-colors border border-transparent hover:border-[#D4AF37]/50 shadow-md",
+      "secondary": "bg-[#9E1B22] text-[#FDFBF7] hover:bg-[#7A151A] rounded-xl px-6 py-3 font-medium transition-colors shadow-md",
+      "accent": "bg-[#D4AF37] text-[#0A1F14] hover:bg-[#C5A028] rounded-xl px-6 py-3 font-bold transition-colors shadow-lg"
+    },
+    "inputs": "bg-white border border-[#0B3B24]/20 rounded-lg focus:ring-2 focus:ring-[#D4AF37] focus:border-transparent px-4 py-2 font-sans"
+  },
+  "layouts": {
+    "public_display": {
+      "mode": "DARK_MODE_PRIORITY",
+      "background": "bg-[#0A1F14] text-[#FDFBF7]",
+      "structure": "grid grid-cols-1 lg:grid-cols-12 gap-8 p-6 md:p-12 min-h-screen",
+      "now_performing": "col-span-full lg:col-span-8 flex flex-col justify-center items-center text-center",
+      "now_performing_token": "text-[15vw] lg:text-[12rem] font-black tracking-tighter text-[#D4AF37] leading-none drop-shadow-2xl",
+      "queue": "col-span-full lg:col-span-4 flex flex-col gap-6 border-l border-[#D4AF37]/20 pl-0 lg:pl-8"
+    },
+    "admin_dashboard": {
+      "mode": "LIGHT_MODE_PRIORITY",
+      "background": "bg-[#FDFBF7] text-[#1A2B22]",
+      "structure": "max-w-7xl mx-auto p-4 md:p-8 space-y-8",
+      "stats_grid": "grid grid-cols-1 sm:grid-cols-3 gap-6"
+    }
+  },
+  "effects": {
+    "snow": "Use `react-snowfall` library. Configure with `snowflakeCount={50}` to keep it extremely subtle and lightweight. Snow should appear on both public display and admin panel backgrounds.",
+    "lights": "Add a subtle glowing top border to main containers or the header using `border-t-4 border-[#D4AF37] shadow-[0_-5px_15px_rgba(212,175,55,0.3)]` to simulate warm Christmas lights without heavy animations.",
+    "glassmorphism": "Use high-quality glassmorphism for overlays and floating navs: `backdrop-blur-xl bg-white/70 border border-white/40`"
+  },
+  "libraries": {
+    "icons": "lucide-react",
+    "animations": "framer-motion",
+    "effects": "react-snowfall",
+    "charts": "recharts",
+    "ui": "shadcn/ui"
+  },
+  "images": [
+    {
+      "category": "hero_background",
+      "url": "https://images.unsplash.com/photo-1543342578-b01e1755cc6b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzF8MHwxfHNlYXJjaHwzfHxlbGVnYW50JTIwZGFyayUyMGdyZWVuJTIwY2hyaXN0bWFzfGVufDB8fHx8MTc4MzE0OTQxMnww&ixlib=rb-4.1.0&q=85",
+      "description": "Elegant dark green Christmas background for Public Display"
+    },
+    {
+      "category": "bokeh_lights",
+      "url": "https://images.unsplash.com/photo-1519580930435-fbfc9e7ecf26?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTJ8MHwxfHNlYXJjaHwxfHx3YXJtJTIwZ29sZCUyMGJva2VoJTIwYmFja2dyb3VuZHxlbnwwfHx8fDE3ODMxNDk0MTJ8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Warm gold bokeh lights for subtle overlays"
+    },
+    {
+      "category": "placeholder_logo",
+      "url": "https://images.unsplash.com/photo-1626358176432-85995e249545?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NzR8MHwxfHNlYXJjaHwxfHxtaW5pbWFsaXN0JTIwY2h1cmNoJTIwYnVpbGRpbmd8ZW58MHx8fHwxNzgzMTQ5NDIxfDA&ixlib=rb-4.1.0&q=85",
+      "description": "Minimalist church building for default logo"
+    }
+  ],
+  "instructions_to_main_agent": [
+    "CRITICAL: The Public Display must be highly visible from a distance. Use the dark theme (bg-[#0A1F14]) with gold/cream text. Ensure the 'NOW PERFORMING' token number is massive and clearly separated from other elements.",
+    "Admin, Judge, and Registration dashboards should use the light theme (bg-[#FDFBF7]) to ensure ease of reading for volunteers during data entry.",
+    "Typography: Import 'Playfair Display' (serif) for all headings, titles, and token numbers. Import 'Outfit' (sans-serif) for body text, tables, and form inputs. Update the Tailwind config to use these font families.",
+    "Colors: Do NOT use standard Tailwind red/green. Hardcode the palette values provided: Deep Evergreen (#0B3B24), Cranberry Red (#9E1B22), Warm Gold (#D4AF37), Cream (#FDFBF7).",
+    "Real-time Updates: Implement Socket.IO on the frontend to listen for 'queue_update' events and instantly refresh the Public Display and Judge views without page reloads.",
+    "Testing: Add `data-testid` to all form inputs, buttons, and major UI components.",
+    "Default Header Text: 'சொத்தவிளை C.S.I. திருச்சபை நடத்தும் 5 வது மாபெரும் களியல் மற்றும் கோலாட்ட போட்டிகள் - 2026'. Ensure the UI handles this long Tamil text gracefully (wrap nicely on mobile).",
+    "Use Shadcn UI components for all admin/registration tables, forms, and dialogs. Customize their default styles to match the 'ui_components' definitions above (softer corners, custom borders).",
+    "Avoid clutter. Use generous spacing (p-6, p-8, p-12) to make the interface feel premium and breathable."
+  ]
+}

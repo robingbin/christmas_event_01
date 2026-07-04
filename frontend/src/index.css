@@ -82,7 +82,7 @@ code {
     text-shadow: 0 0 30px rgba(212, 175, 55, 0.6), 0 0 60px rgba(212, 175, 55, 0.3);
 }
 
-/* Bokeh background */
+/* Bokeh background - dark evergreen (used elsewhere) */
 .bokeh-bg {
     background-color: #0A1F14;
     background-image:
@@ -90,6 +90,17 @@ code {
         radial-gradient(circle at 85% 30%, rgba(158, 27, 34, 0.12) 0%, transparent 35%),
         radial-gradient(circle at 30% 80%, rgba(212, 175, 55, 0.10) 0%, transparent 40%),
         radial-gradient(circle at 75% 85%, rgba(11, 59, 36, 0.5) 0%, transparent 45%);
+}
+
+/* Red Christmas background — for public display */
+.red-christmas-bg {
+    background-color: #7A151A;
+    background-image:
+        radial-gradient(circle at 15% 20%, rgba(212, 175, 55, 0.22) 0%, transparent 32%),
+        radial-gradient(circle at 85% 30%, rgba(253, 251, 247, 0.10) 0%, transparent 30%),
+        radial-gradient(circle at 30% 80%, rgba(212, 175, 55, 0.18) 0%, transparent 35%),
+        radial-gradient(circle at 75% 85%, rgba(158, 27, 34, 0.6) 0%, transparent 45%),
+        linear-gradient(135deg, #9E1B22 0%, #7A151A 45%, #5C1015 100%);
 }
 
 .cream-bg {

@@ -87,13 +87,13 @@ function NowCard({ reg }) {
         </h2>
       </div>
       {/* Body */}
-      <div className="bg-white px-6 md:px-10 py-6 md:py-10 text-center min-h-[340px] flex flex-col justify-center">
+      <div className="bg-white px-4 md:px-8 lg:px-10 py-6 md:py-9 text-center min-h-[320px] flex flex-col justify-center overflow-hidden">
         {reg ? (
           <>
             <div
-              className="font-poppins leading-[0.9] tracking-tight whitespace-nowrap"
+              className="font-poppins leading-[0.9] tracking-tight whitespace-nowrap mx-auto max-w-full"
               style={{
-                fontSize: "clamp(3.5rem, 10vw, 6.75rem)", /* ~110px max ~ 6.75rem */
+                fontSize: "clamp(2.75rem, 8.5vw, 7.5rem)",
                 fontWeight: 900,
                 color: C.red,
                 textShadow: `2px 2px 0 rgba(212,175,55,0.18)`,
@@ -103,16 +103,18 @@ function NowCard({ reg }) {
               {reg.token}
             </div>
             <div
-              className="font-poppins font-extrabold leading-tight mt-4 md:mt-6"
-              style={{ fontSize: "clamp(1.75rem, 3vw, 3rem)", color: C.primaryGreen }}
+              className="font-poppins font-extrabold leading-tight mt-4 md:mt-6 truncate px-2"
+              style={{ fontSize: "clamp(1.4rem, 2.6vw, 2.75rem)", color: C.primaryGreen }}
               data-testid="public-now-performing-church"
+              title={reg.church_name}
             >
               {reg.church_name}
             </div>
             <div
-              className="font-poppins font-semibold mt-2"
-              style={{ fontSize: "clamp(1.25rem, 2vw, 2rem)", color: C.secondaryGreen }}
+              className="font-poppins font-semibold mt-2 truncate px-2"
+              style={{ fontSize: "clamp(1.05rem, 1.8vw, 1.85rem)", color: C.secondaryGreen }}
               data-testid="public-now-performing-category"
+              title={reg.category_name}
             >
               {reg.category_name}
             </div>
@@ -144,13 +146,13 @@ function NextCard({ reg }) {
           Next
         </h2>
       </div>
-      <div className="bg-white px-6 md:px-8 py-5 md:py-7 text-center min-h-[220px] flex flex-col justify-center">
+      <div className="bg-white px-4 md:px-7 lg:px-8 py-5 md:py-7 text-center min-h-[220px] flex flex-col justify-center overflow-hidden">
         {reg ? (
           <>
             <div
-              className="font-poppins leading-[0.9] tracking-tight whitespace-nowrap"
+              className="font-poppins leading-[0.9] tracking-tight whitespace-nowrap mx-auto max-w-full"
               style={{
-                fontSize: "clamp(2.5rem, 7vw, 4.5rem)", /* ~70px */
+                fontSize: "clamp(2.25rem, 6.5vw, 5.5rem)",
                 fontWeight: 900,
                 color: C.secondaryGreen,
               }}
@@ -159,16 +161,18 @@ function NextCard({ reg }) {
               {reg.token}
             </div>
             <div
-              className="font-poppins font-extrabold leading-tight mt-3 md:mt-4"
-              style={{ fontSize: "clamp(1.35rem, 2.4vw, 2.25rem)", color: C.primaryGreen }}
+              className="font-poppins font-extrabold leading-tight mt-3 md:mt-4 truncate px-2"
+              style={{ fontSize: "clamp(1.15rem, 2.2vw, 2.1rem)", color: C.primaryGreen }}
               data-testid="public-next-church"
+              title={reg.church_name}
             >
               {reg.church_name}
             </div>
             <div
-              className="font-poppins font-semibold mt-1"
-              style={{ fontSize: "clamp(1rem, 1.6vw, 1.5rem)", color: C.secondaryGreen }}
+              className="font-poppins font-semibold mt-1 truncate px-2"
+              style={{ fontSize: "clamp(0.95rem, 1.5vw, 1.4rem)", color: C.secondaryGreen }}
               data-testid="public-next-category"
+              title={reg.category_name}
             >
               {reg.category_name}
             </div>
@@ -204,13 +208,12 @@ function WaitingPanel({ items }) {
 
       {/* Column headers */}
       <div
-        className="grid grid-cols-[1fr_1.5fr_1.3fr_0.8fr] gap-2 py-3 px-4 md:px-5 text-white text-xs md:text-sm lg:text-base font-poppins font-bold uppercase tracking-wider text-center"
+        className="grid grid-cols-[minmax(90px,0.9fr)_minmax(0,2fr)_minmax(0,1.6fr)] gap-2 py-3 px-4 md:px-5 text-white text-xs md:text-sm lg:text-base font-poppins font-bold uppercase tracking-wider text-center"
         style={{ background: C.royalBlue }}
       >
         <div>Token No</div>
-        <div>Church Name</div>
-        <div>Category</div>
-        <div>Status</div>
+        <div className="text-left">Church Name</div>
+        <div className="text-left">Category</div>
       </div>
 
       {/* Rows */}
@@ -224,24 +227,16 @@ function WaitingPanel({ items }) {
             {items.map((r, idx) => (
               <li
                 key={r.id}
-                className="grid grid-cols-[1fr_1.5fr_1.3fr_0.8fr] gap-2 items-center px-4 md:px-5 text-center animate-slide-in"
+                className="grid grid-cols-[minmax(90px,0.9fr)_minmax(0,2fr)_minmax(0,1.6fr)] gap-2 items-center px-4 md:px-5 animate-slide-in"
                 style={{
                   minHeight: "60px",
                   background: idx % 2 === 0 ? "#FFFFFF" : "#F3F4F6",
-                  fontSize: "clamp(0.95rem, 1.35vw, 1.25rem)",
+                  fontSize: "clamp(0.95rem, 1.2vw, 1.25rem)",
                 }}
               >
-                <div className="font-poppins font-extrabold" style={{ color: C.primaryGreen }}>{r.token}</div>
-                <div className="font-poppins font-semibold" style={{ color: "#1F2937" }}>{r.church_name}</div>
-                <div className="font-poppins" style={{ color: "#374151" }}>{r.category_name}</div>
-                <div className="flex justify-center">
-                  <span
-                    className="inline-block rounded-full px-4 py-1 text-xs md:text-sm font-poppins font-semibold"
-                    style={{ background: "#DBEAFE", color: "#0D47A1", border: "1px solid #93C5FD" }}
-                  >
-                    Waiting
-                  </span>
-                </div>
+                <div className="font-poppins font-extrabold text-center" style={{ color: C.primaryGreen }}>{r.token}</div>
+                <div className="font-poppins font-semibold truncate" style={{ color: "#1F2937" }}>{r.church_name}</div>
+                <div className="font-poppins truncate" style={{ color: "#374151" }}>{r.category_name}</div>
               </li>
             ))}
           </ul>
@@ -360,15 +355,15 @@ export default function PublicDisplay() {
         </div>
 
         {/* Main 2-column layout — pushed inward so church + tree in bg are visible */}
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.35fr)] gap-6 md:gap-8 flex-1 lg:mx-auto lg:max-w-[1500px]">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1.25fr)] gap-5 md:gap-6 lg:gap-8 flex-1 lg:mx-auto lg:max-w-[1600px] w-full">
           {/* Left column: Now + Next */}
-          <div className="flex flex-col gap-5 md:gap-6">
+          <div className="flex flex-col gap-5 md:gap-6 min-w-0">
             <NowCard reg={state.now} />
             <NextCard reg={state.next} />
           </div>
 
           {/* Right column: Waiting */}
-          <div className="min-h-[500px] lg:min-h-0">
+          <div className="min-h-[500px] lg:min-h-0 min-w-0">
             <WaitingPanel items={waitingList} />
           </div>
         </div>

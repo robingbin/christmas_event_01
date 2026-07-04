@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import api from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import SnowLayer from "@/components/SnowLayer";
-import { Users, Hourglass, CheckCircle2, Clock } from "lucide-react";
+import { Users, Hourglass, CheckCircle2, Clock, Star } from "lucide-react";
 
 /* ================= Palette ================= */
 const C = {
@@ -208,10 +208,10 @@ function WaitingPanel({ items }) {
 
       {/* Column headers */}
       <div
-        className="grid grid-cols-[minmax(90px,0.9fr)_minmax(0,2fr)_minmax(0,1.6fr)] gap-2 py-3 px-4 md:px-5 text-white text-xs md:text-sm lg:text-base font-poppins font-bold uppercase tracking-wider text-center"
+        className="grid grid-cols-[minmax(80px,0.8fr)_minmax(0,2.2fr)_minmax(0,1.6fr)] gap-4 md:gap-6 py-3 px-5 md:px-6 text-white text-xs md:text-sm lg:text-base font-poppins font-bold uppercase tracking-wider"
         style={{ background: C.royalBlue }}
       >
-        <div>Token No</div>
+        <div className="text-center">Token</div>
         <div className="text-left">Church Name</div>
         <div className="text-left">Category</div>
       </div>
@@ -227,16 +227,16 @@ function WaitingPanel({ items }) {
             {items.map((r, idx) => (
               <li
                 key={r.id}
-                className="grid grid-cols-[minmax(90px,0.9fr)_minmax(0,2fr)_minmax(0,1.6fr)] gap-2 items-center px-4 md:px-5 animate-slide-in"
+                className="grid grid-cols-[minmax(80px,0.8fr)_minmax(0,2.2fr)_minmax(0,1.6fr)] gap-4 md:gap-6 items-center px-5 md:px-6 animate-slide-in"
                 style={{
                   minHeight: "60px",
                   background: idx % 2 === 0 ? "#FFFFFF" : "#F3F4F6",
-                  fontSize: "clamp(0.95rem, 1.2vw, 1.25rem)",
+                  fontSize: "clamp(0.95rem, 1.15vw, 1.2rem)",
                 }}
               >
                 <div className="font-poppins font-extrabold text-center" style={{ color: C.primaryGreen }}>{r.token}</div>
-                <div className="font-poppins font-semibold truncate" style={{ color: "#1F2937" }}>{r.church_name}</div>
-                <div className="font-poppins truncate" style={{ color: "#374151" }}>{r.category_name}</div>
+                <div className="font-poppins font-semibold truncate" style={{ color: "#1F2937" }} title={r.church_name}>{r.church_name}</div>
+                <div className="font-poppins truncate" style={{ color: "#374151" }} title={r.category_name}>{r.category_name}</div>
               </li>
             ))}
           </ul>
@@ -346,7 +346,24 @@ export default function PublicDisplay() {
 
   return (
     <div className="min-h-screen festive-bg text-white relative overflow-x-hidden">
-      <SnowLayer count={45} color="#FFFFFF" />
+      <SnowLayer count={110} color="#FFFFFF" />
+
+      {/* Twinkling background stars */}
+      <Star className="bg-star w-4 h-4" style={{ top: "18%", left: "38%", animationDelay: "0s" }} fill="currentColor" />
+      <Star className="bg-star w-3 h-3" style={{ top: "24%", left: "62%", animationDelay: "0.8s" }} fill="currentColor" />
+      <Star className="bg-star w-4 h-4" style={{ top: "45%", left: "48%", animationDelay: "1.6s" }} fill="currentColor" />
+      <Star className="bg-star w-3 h-3" style={{ top: "62%", left: "55%", animationDelay: "2.2s" }} fill="currentColor" />
+      <Star className="bg-star w-3 h-3" style={{ top: "35%", left: "72%", animationDelay: "1.2s" }} fill="currentColor" />
+      <Star className="bg-star w-4 h-4" style={{ top: "70%", left: "40%", animationDelay: "0.4s" }} fill="currentColor" />
+
+      {/* Shooting stars — periodic crossing */}
+      <div className="shooting-star" style={{ top: "8%",  right: "-10%", animationDuration: "5s",  animationDelay: "0s" }} />
+      <div className="shooting-star" style={{ top: "22%", right: "-10%", animationDuration: "6s",  animationDelay: "3s" }} />
+      <div className="shooting-star" style={{ top: "38%", right: "-10%", animationDuration: "7s",  animationDelay: "6s" }} />
+      <div className="shooting-star" style={{ top: "15%", right: "-10%", animationDuration: "5.5s", animationDelay: "9s" }} />
+
+      {/* Santa crossing */}
+      <div className="santa-crossing" aria-hidden="true">🎅🛷</div>
 
       <div className="relative z-10 pt-6 md:pt-8 pb-6 px-4 md:px-6 lg:px-10 xl:px-16 max-w-[1920px] mx-auto min-h-screen flex flex-col">
         {/* Title */}
@@ -355,7 +372,7 @@ export default function PublicDisplay() {
         </div>
 
         {/* Main 2-column layout — pushed inward so church + tree in bg are visible */}
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1.25fr)] gap-5 md:gap-6 lg:gap-8 flex-1 lg:mx-auto lg:max-w-[1600px] w-full">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.05fr)] gap-5 md:gap-6 lg:gap-8 flex-1 lg:mx-auto lg:max-w-[1600px] w-full">
           {/* Left column: Now + Next */}
           <div className="flex flex-col gap-5 md:gap-6 min-w-0">
             <NowCard reg={state.now} />

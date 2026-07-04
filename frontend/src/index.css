@@ -173,3 +173,75 @@ body.public-display #emergent-badge {
 .font-poppins { font-family: 'Poppins', system-ui, sans-serif; }
 .font-tamil { font-family: '"Noto Sans Tamil"', 'Poppins', system-ui, sans-serif; }
 .font-script { font-family: 'Great Vibes', 'Playfair Display', cursive; }
+
+/* ============ Christmas animations ============ */
+/* Santa sleigh crossing */
+@keyframes santa-cross {
+    0%   { transform: translate3d(-260px, 0, 0) rotate(-4deg); opacity: 0; }
+    5%   { opacity: 1; }
+    45%  { transform: translate3d(50vw, -30px, 0) rotate(-2deg); }
+    95%  { opacity: 1; }
+    100% { transform: translate3d(calc(100vw + 260px), 0, 0) rotate(2deg); opacity: 0; }
+}
+.santa-crossing {
+    position: fixed;
+    top: 12%;
+    left: 0;
+    font-size: clamp(3rem, 6vw, 5rem);
+    line-height: 1;
+    pointer-events: none;
+    z-index: 6;
+    filter: drop-shadow(0 0 12px rgba(255,213,79,0.6));
+    animation: santa-cross 18s linear infinite;
+    will-change: transform, opacity;
+}
+
+/* Shooting stars */
+@keyframes shooting-star {
+    0%   { transform: translate3d(0,0,0) rotate(-25deg); opacity: 0; }
+    10%  { opacity: 1; }
+    100% { transform: translate3d(-90vw, 45vh, 0) rotate(-25deg); opacity: 0; }
+}
+.shooting-star {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: 2px;
+    height: 2px;
+    pointer-events: none;
+    z-index: 5;
+    border-radius: 999px;
+    background: #FFFFFF;
+    box-shadow:
+        0 0 6px 2px rgba(255,255,255,0.9),
+        0 0 20px 4px rgba(255,213,79,0.8);
+    animation-name: shooting-star;
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1);
+    animation-iteration-count: infinite;
+    will-change: transform, opacity;
+}
+.shooting-star::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 3px;
+    width: 90px;
+    height: 2px;
+    background: linear-gradient(90deg, rgba(255,255,255,0.9), transparent);
+    transform: translateY(-50%);
+    border-radius: 999px;
+}
+
+/* Twinkle stars scattered in background */
+@keyframes bg-twinkle {
+    0%, 100% { opacity: 0.15; transform: scale(0.9); }
+    50%      { opacity: 0.85; transform: scale(1.15); }
+}
+.bg-star {
+    position: fixed;
+    pointer-events: none;
+    z-index: 3;
+    color: #FFD54F;
+    animation: bg-twinkle 3s ease-in-out infinite;
+    will-change: opacity, transform;
+}

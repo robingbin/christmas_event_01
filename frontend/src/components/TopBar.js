@@ -3,7 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { LogOut, TreePine, Monitor } from "lucide-react";
 
-export default function TopBar({ title, subtitle }) {
+export default function TopBar({ title, subtitle, showDisplayLink = true }) {
   const { user, logout } = useAuth();
   const nav = useNavigate();
 
@@ -30,7 +30,7 @@ export default function TopBar({ title, subtitle }) {
             </span>
           </div>
         )}
-        <Link to="/" target="_blank">
+        <Link to="/" target="_blank" className={showDisplayLink ? "" : "hidden"}>
           <Button variant="outline" size="sm" className="border-evergreen/20 text-evergreen hover:bg-evergreen/5" data-testid="topbar-public-display-link">
             <Monitor className="w-4 h-4 mr-1" /> <span className="hidden sm:inline">Display</span>
           </Button>

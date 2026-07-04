@@ -5,19 +5,20 @@ import TopBar from "@/components/TopBar";
 import SnowLayer from "@/components/SnowLayer";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { CheckCircle2, Music, ChevronRight } from "lucide-react";
+import { CheckCircle2, Music, ChevronRight, Gift, Bell } from "lucide-react";
 
 export default function JudgePage() {
-  const [state, setState] = useState({ now: null, next: null });
+  const [state, setState] = useState({ now: null, next: null, completed: [] });
   const [confirming, setConfirming] = useState(false);
   const [processing, setProcessing] = useState(false);
 
   const load = async () => {
     try {
       const { data } = await api.get("/public/state");
-      setState({ now: data.now, next: data.next });
+      setState({ now: data.now, next: data.next, completed: data.completed || [] });
     } catch (e) { console.error(e); }
   };
 
@@ -47,7 +48,7 @@ export default function JudgePage() {
     <div className="min-h-screen cream-bg relative">
       <SnowLayer count={15} color="#0B3B24" />
       <div className="relative z-10">
-        <TopBar title="Judge Panel" subtitle="Mark performances complete" />
+        <TopBar title="Judge Panel" subtitle="Mark performances complete" showDisplayLink={false} />
         <main className="max-w-4xl mx-auto p-4 md:p-8">
           <div className="grid gap-6">
             {/* NOW */}
@@ -100,6 +101,39 @@ export default function JudgePage() {
               <CheckCircle2 className="w-8 h-8 md:w-10 md:h-10 mr-3" />
               Mark Completed
             </Button>
+
+            {/* Completed list — token + category only */}
+            <Card className="p-6 md:p-8 bg-gradient-to-br from-white via-cream to-gold/5 border-2 border-gold/30 shadow-md relative overflow-hidden">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-2">
+                  <Gift className="w-6 h-6 text-cranberry fill-cranberry/30" />
+                  <h3 className="font-serif font-bold text-2xl md:text-3xl text-evergreen">Completed</h3>
+                  <Bell className="w-5 h-5 text-gold animate-twinkle ml-1" />
+                </div>
+                <Badge className="bg-evergreen text-cream hover:bg-evergreen font-bold px-3" data-testid="judge-completed-count">
+                  {state.completed.length}
+                </Badge>
+              </div>
+              {state.completed.length === 0 ? (
+                <div className="text-evergreen/50 italic text-center py-6">No completed performances yet</div>
+              ) : (
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" data-testid="judge-completed-list">
+                  {state.completed.map((r) => (
+                    <li
+                      key={r.id}
+                      className="flex items-center justify-between bg-white border-2 border-gold/25 rounded-xl px-4 py-3 hover:border-gold/60 transition-colors"
+                    >
+                      <span className="font-serif font-black text-cranberry text-2xl md:text-3xl tracking-tight" data-testid={`judge-completed-token-${r.token}`}>
+                        {r.token}
+                      </span>
+                      <span className="text-evergreen/70 text-sm md:text-base font-medium text-right ml-3">
+                        {r.category_name}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
           </div>
         </main>
       </div>

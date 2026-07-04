@@ -1,0 +1,135 @@
+import { useEffect, useState } from "react";
+import api, { apiErrorMessage } from "@/lib/api";
+import { getSocket } from "@/lib/socket";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
+import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { GripVertical, Crown, ChevronRight } from "lucide-react";
+
+function SortableRow({ id, position, item, disabled }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled });
+  const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
+  const label = position === 0 ? "NOW" : position === 1 ? "NEXT" : `#${position + 1}`;
+  const badgeColor = position === 0 ? "bg-gold text-evergreenDark" : position === 1 ? "bg-cranberry text-cream" : "bg-evergreen/10 text-evergreen";
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className="flex items-center gap-3 bg-white border border-evergreen/10 rounded-xl p-3 hover:border-gold/40 transition-colors"
+      data-testid={`queue-row-${item.token}`}
+    >
+      <button
+        {...attributes}
+        {...listeners}
+        className="cursor-grab active:cursor-grabbing text-evergreen/40 hover:text-evergreen p-1"
+        disabled={disabled}
+        aria-label="Drag"
+      >
+        <GripVertical className="w-5 h-5" />
+      </button>
+      <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${badgeColor}`}>{label}</span>
+      <div className="font-serif font-bold text-cranberry text-lg min-w-[90px]">{item.token}</div>
+      <div className="flex-1 min-w-0">
+        <div className="font-medium text-evergreen truncate">{item.church_name}</div>
+        <div className="text-xs text-evergreen/60">{item.category_name}</div>
+      </div>
+    </div>
+  );
+}
+
+export default function QueueTab() {
+  const [waiting, setWaiting] = useState([]);
+  const [completed, setCompleted] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+
+  const load = async () => {
+    try {
+      const { data } = await api.get("/registrations");
+      const w = data.filter((r) => r.status === "waiting").sort((a, b) => a.queue_position - b.queue_position);
+      const c = data.filter((r) => r.status === "completed").sort((a, b) => a.completed_position - b.completed_position);
+      setWaiting(w);
+      setCompleted(c);
+    } catch (e) { console.error(e); }
+  };
+
+  useEffect(() => {
+    load();
+    const sock = getSocket();
+    const h = () => load();
+    sock.on("update", h);
+    return () => sock.off("update", h);
+  }, []);
+
+  const onDragEnd = async (type, e) => {
+    const { active, over } = e;
+    if (!over || active.id === over.id) return;
+    const list = type === "waiting" ? waiting : completed;
+    const oldIdx = list.findIndex((x) => x.id === active.id);
+    const newIdx = list.findIndex((x) => x.id === over.id);
+    const reordered = arrayMove(list, oldIdx, newIdx);
+    if (type === "waiting") setWaiting(reordered); else setCompleted(reordered);
+    setSaving(true);
+    try {
+      await api.post(`/registrations/reorder/${type}`, { ids: reordered.map((x) => x.id) });
+      toast.success("Order updated");
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+      load();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* Waiting */}
+      <Card className="p-6 bg-white border-gold/20 shadow-md">
+        <div className="flex items-center gap-2 mb-3">
+          <Crown className="w-5 h-5 text-gold" />
+          <h2 className="font-serif text-2xl text-evergreen font-bold">Queue (Waiting)</h2>
+          <span className="ml-auto text-sm text-evergreen/60">Drag to reorder</span>
+        </div>
+        <p className="text-xs text-evergreen/60 mb-4">Position 1 → Now Performing, Position 2 → Next</p>
+        {waiting.length === 0 ? (
+          <div className="text-evergreen/50 italic text-center py-12">Queue is empty</div>
+        ) : (
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => onDragEnd("waiting", e)}>
+            <SortableContext items={waiting.map((x) => x.id)} strategy={verticalListSortingStrategy}>
+              <div className="space-y-2" data-testid="queue-waiting-list">
+                {waiting.map((r, idx) => (
+                  <SortableRow key={r.id} id={r.id} position={idx} item={r} disabled={saving} />
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
+        )}
+      </Card>
+
+      {/* Completed */}
+      <Card className="p-6 bg-white border-gold/20 shadow-md">
+        <div className="flex items-center gap-2 mb-3">
+          <ChevronRight className="w-5 h-5 text-cranberry" />
+          <h2 className="font-serif text-2xl text-evergreen font-bold">Completed</h2>
+          <span className="ml-auto text-sm text-evergreen/60">Drag to reorder</span>
+        </div>
+        {completed.length === 0 ? (
+          <div className="text-evergreen/50 italic text-center py-12">No completed performances</div>
+        ) : (
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => onDragEnd("completed", e)}>
+            <SortableContext items={completed.map((x) => x.id)} strategy={verticalListSortingStrategy}>
+              <div className="space-y-2" data-testid="queue-completed-list">
+                {completed.map((r, idx) => (
+                  <SortableRow key={r.id} id={r.id} position={idx + 100} item={r} disabled={saving} />
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
+        )}
+      </Card>
+    </div>
+  );
+}

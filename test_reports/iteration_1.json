@@ -1,0 +1,49 @@
+{
+  "summary": "First-run full-stack testing for Christmas Competition Management System. Backend: 33/33 pytest tests pass covering auth, RBAC, categories, per-category token generation, queue/completed ordering, reorder, CSV export, settings, users, reset-event, and Socket.IO reachability. Frontend: end-to-end Playwright flow validated for public display (Tamil title + counts), login for all 3 roles with correct redirects, registration form producing correct KAS-001 token, judge NOW/NEXT + mark-completed flow, admin dashboard stats + all 5 tabs rendering, invalid-login error shown.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /api/categories, POST /api/registrations",
+        "issue": "Backend was returning the doc dict directly after motor.insert_one(doc), which mutates doc to include the MongoDB ObjectId (_id). FastAPI JSON encoder then raised 'ObjectId is not iterable' -> 500 error on every POST. Fixed by popping _id before return.",
+        "priority": "CRITICAL_FIXED"
+      }
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "All dialogs (Registration success, Edit, Judge confirm)", "issues": ["Radix Dialog console warning: 'Missing Description or aria-describedby={undefined}' — minor a11y polish; add DialogDescription or aria-describedby to each DialogContent."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Verify the MongoDB _id fix in POST /api/categories and POST /api/registrations (already applied by testing agent).",
+    "Optional: add DialogDescription to Dialog components (RegistrationPage success/edit, JudgePage confirm) to remove Radix a11y console warnings.",
+    "Optional: harden the class-scoped fixture in backend_test.py per pytest deprecation warning (use @classmethod)."
+  ],
+  "critical_code_review_comments": [
+    "server.py returned insert_one's mutated doc which included MongoDB ObjectId — caused 500 on POST /categories & POST /registrations. Fixed by doc.pop('_id', None) before return.",
+    "server.py:597 mounts socketio at path 'api/socketio' (relative path). It is reachable via /api/socketio/ through ingress — verified.",
+    "next_token loads ALL registrations for a prefix into memory to compute max — fine at this scale (church event) but O(N) per registration create. Could use an atomic counter collection if scaling.",
+    "Uses @_fastapi.on_event('startup'/'shutdown') which is deprecated in newer FastAPI; consider migrating to lifespan handlers.",
+    "verify_password/hash_password use bcrypt directly (good, $2b$ format). JWT secret loaded from env (good). No brute-force lockout implemented but not required for this internal-portal use case.",
+    "No pagination on /api/registrations & /api/users list endpoints; to_list(1000/10000) hard-coded — acceptable for event scale."
+  ],
+  "updated_files": [
+    "/app/backend/server.py (fixed MongoDB _id leak in POST /categories & POST /registrations)",
+    "/app/backend/tests/__init__.py (created)",
+    "/app/backend/tests/backend_test.py (comprehensive pytest suite)"
+  ],
+  "success_rate": {"backend": "100% (33/33)", "frontend": "100% (all critical flows)"},
+  "test_credentials": "admin/admin123, registration/reg123, judge/judge123 — all verified working from /app/memory/test_credentials.md",
+  "seed_data_creation": "During tests, ephemeral registrations created via reset_event fixture. After test run, POST /api/reset-event was called to clear all TEST_ registrations. No lingering test users or categories remain.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend runs via supervisor as an ASGI app wrapping python-socketio around FastAPI; Socket.IO path is /api/socketio (mounted at relative path in server.py). All API routes require /api prefix. Tests live in /app/backend/tests/backend_test.py and are xdist-safe when tests within one class are pinned to a worker (loadscope). If adding new state-mutating tests, prefer adding them into TestRegistrationFlow class to avoid cross-worker interference with the reset-event fixture. Backend fix applied: POST endpoints must pop _id before returning MongoDB-inserted docs. Frontend uses localStorage key 'ccms_token' for Bearer JWT.",
+  "rca of the issue": "Bug: POST /api/categories and POST /api/registrations returned 500. RCA: motor's insert_one(doc) mutates the input dict in place to attach the generated _id (BSON ObjectId). The endpoint returned that dict directly, causing FastAPI's JSON encoder to fail on ObjectId. Reproduction: curl -X POST /api/categories with valid admin token & body -> 500 with backend traceback 'ObjectId is not iterable'. Mitigation: doc.pop('_id', None) before returning, applied in server.py. All subsequent POST responses serialize cleanly."
+}

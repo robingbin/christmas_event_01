@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import api from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import SnowLayer from "@/components/SnowLayer";
-import { Users, Hourglass, CheckCircle2, Clock, Star } from "lucide-react";
+import { Users, Hourglass, CheckCircle2, Clock, Star, PartyPopper, Sparkles } from "lucide-react";
 
 /* ================= Palette ================= */
 const C = {
@@ -330,7 +330,85 @@ function StatsBar({ total, waiting, completed }) {
   );
 }
 
-/* ================= Main Public Display ================= */
+/* ================= Celebration Overlay (fires when Now Performing changes) ================= */
+function CelebrationOverlay({ token }) {
+  const colors = ["#B71C1C", "#D4AF37", "#FFD54F", "#FFFFFF", "#14532D", "#0D47A1", "#8E1414"];
+  // Generate confetti pieces once
+  const pieces = Array.from({ length: 90 }, (_, i) => {
+    const left = Math.random() * 100;
+    const delay = Math.random() * 0.6;
+    const dur = 2.2 + Math.random() * 1.6;
+    const drift = (Math.random() - 0.5) * 300;
+    const color = colors[i % colors.length];
+    const w = 8 + Math.random() * 8;
+    const h = 12 + Math.random() * 10;
+    const rot = Math.random() * 360;
+    return { left, delay, dur, drift, color, w, h, rot, i };
+  });
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[60] overflow-hidden" data-testid="celebration-overlay">
+      {/* Dimmed radial glow behind */}
+      <div className="absolute inset-0" style={{ background: "radial-gradient(circle at 50% 45%, rgba(212,175,55,0.25) 0%, rgba(0,0,0,0.35) 55%, transparent 100%)" }} />
+
+      {/* Confetti pieces */}
+      {pieces.map((p) => (
+        <div
+          key={p.i}
+          className="confetti-piece"
+          style={{
+            left: `${p.left}%`,
+            width: `${p.w}px`,
+            height: `${p.h}px`,
+            background: p.color,
+            transform: `rotate(${p.rot}deg)`,
+            animationDelay: `${p.delay}s`,
+            animationDuration: `${p.dur}s`,
+            "--confetti-x": `${p.drift}px`,
+          }}
+        />
+      ))}
+
+      {/* Pulsing rings */}
+      <div className="absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2">
+        <div className="celebration-ring rounded-full border-4" style={{ width: 220, height: 220, borderColor: "#D4AF37", boxShadow: "0 0 40px rgba(212,175,55,0.6)" }} />
+      </div>
+      <div className="absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2" style={{ animationDelay: "0.3s" }}>
+        <div className="celebration-ring rounded-full border-4" style={{ width: 220, height: 220, borderColor: "#B71C1C", boxShadow: "0 0 30px rgba(183,28,28,0.5)", animationDelay: "0.3s" }} />
+      </div>
+
+      {/* Central burst text */}
+      <div className="absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2 text-center celebration-burst">
+        <div className="flex items-center justify-center gap-3 md:gap-4 mb-2">
+          <PartyPopper className="w-12 h-12 md:w-16 md:h-16 text-gold" fill="#FFD54F" />
+          <Sparkles className="w-10 h-10 md:w-14 md:h-14 text-white" />
+          <PartyPopper className="w-12 h-12 md:w-16 md:h-16 text-cranberry" fill="#B71C1C" />
+        </div>
+        <div
+          className="font-poppins font-black uppercase tracking-[0.25em] text-white"
+          style={{
+            fontSize: "clamp(2rem, 5vw, 4rem)",
+            textShadow: "0 0 30px rgba(212,175,55,0.9), 0 4px 12px rgba(0,0,0,0.6)",
+          }}
+        >
+          Now Performing
+        </div>
+        {token && (
+          <div
+            className="font-poppins font-black mt-2"
+            style={{
+              fontSize: "clamp(3rem, 8vw, 7rem)",
+              color: "#FFD54F",
+              textShadow: "0 0 40px rgba(255,213,79,1), 0 4px 20px rgba(0,0,0,0.6)",
+            }}
+          >
+            {token}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 export default function PublicDisplay() {
   const [state, setState] = useState({ settings: {}, now: null, next: null, waiting: [], completed: [] });
 
@@ -369,6 +447,27 @@ export default function PublicDisplay() {
   // Sync right column height to left column height (equal-column trick)
   const leftRef = useRef(null);
   const [colHeight, setColHeight] = useState(null);
+
+  // Celebration trigger — fires when Now Performing token changes to a new value
+  const [celebration, setCelebration] = useState(null); // { token: string } | null
+  const prevNowIdRef = useRef(null);
+  const isFirstRenderRef = useRef(true);
+  useEffect(() => {
+    const currentId = state.now?.id || null;
+    if (isFirstRenderRef.current) {
+      // Skip the very first load — don't celebrate the initial data fetch
+      if (currentId) isFirstRenderRef.current = false;
+      prevNowIdRef.current = currentId;
+      return;
+    }
+    if (currentId && currentId !== prevNowIdRef.current) {
+      setCelebration({ token: state.now.token });
+      const t = setTimeout(() => setCelebration(null), 3800);
+      prevNowIdRef.current = currentId;
+      return () => clearTimeout(t);
+    }
+    prevNowIdRef.current = currentId;
+  }, [state.now?.id, state.now?.token]);
   useEffect(() => {
     if (!leftRef.current) return;
     const el = leftRef.current;
@@ -392,6 +491,9 @@ export default function PublicDisplay() {
   return (
     <div className="min-h-screen festive-bg text-white relative overflow-x-hidden">
       <SnowLayer count={110} color="#FFFFFF" />
+
+      {/* Celebration overlay — renders when Now Performing changes */}
+      {celebration && <CelebrationOverlay token={celebration.token} />}
 
       {/* Twinkling background stars */}
       <Star className="bg-star w-4 h-4" style={{ top: "18%", left: "38%", animationDelay: "0s" }} fill="currentColor" />

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import api from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import SnowLayer from "@/components/SnowLayer";
@@ -70,7 +70,7 @@ function TitleBanner({ title }) {
 function NowCard({ reg }) {
   return (
     <div
-      className="rounded-[18px] overflow-hidden card-red-glow animate-slide-in bg-white"
+      className="rounded-[18px] overflow-hidden card-red-glow animate-slide-in bg-white flex-shrink-0"
       style={{ border: `3px solid ${C.red}` }}
       data-testid="public-now-performing-card"
     >
@@ -127,59 +127,83 @@ function NowCard({ reg }) {
   );
 }
 
-/* ================= Next Card (same, green) ================= */
-function NextCard({ reg }) {
+/* ================= Next + Upcoming Card ================= */
+function NextUpcomingCard({ next, upcoming }) {
+  const Row = ({ reg, label, primary }) => (
+    <div className="flex-1 flex flex-col justify-center text-center py-4 md:py-5 px-3 md:px-4 overflow-hidden">
+      <div
+        className="font-poppins font-black uppercase tracking-[0.28em] text-xs md:text-sm mb-2"
+        style={{ color: primary ? C.red : C.royalBlue, letterSpacing: "0.28em" }}
+      >
+        {label}
+      </div>
+      {reg ? (
+        <>
+          <div
+            className="font-poppins leading-[0.9] tracking-tight whitespace-nowrap mx-auto max-w-full"
+            style={{
+              fontSize: primary
+                ? "clamp(2rem, 5.5vw, 4.5rem)"
+                : "clamp(1.75rem, 4.5vw, 3.5rem)",
+              fontWeight: 900,
+              color: C.secondaryGreen,
+            }}
+            data-testid={primary ? "public-next-token" : "public-upcoming-token"}
+          >
+            {reg.token}
+          </div>
+          <div
+            className="font-poppins font-extrabold leading-tight mt-2 md:mt-3 truncate px-2"
+            style={{
+              fontSize: primary ? "clamp(1.05rem, 1.9vw, 1.85rem)" : "clamp(0.95rem, 1.6vw, 1.5rem)",
+              color: C.primaryGreen,
+            }}
+            data-testid={primary ? "public-next-church" : "public-upcoming-church"}
+            title={reg.church_name}
+          >
+            {reg.church_name}
+          </div>
+          <div
+            className="font-poppins font-semibold mt-1 truncate px-2"
+            style={{
+              fontSize: primary ? "clamp(0.9rem, 1.4vw, 1.3rem)" : "clamp(0.85rem, 1.2vw, 1.15rem)",
+              color: C.secondaryGreen,
+            }}
+            data-testid={primary ? "public-next-category" : "public-upcoming-category"}
+            title={reg.category_name}
+          >
+            {reg.category_name}
+          </div>
+        </>
+      ) : (
+        <div className="text-neutral-500 italic text-base md:text-lg py-3">— No participant —</div>
+      )}
+    </div>
+  );
+
   return (
     <div
-      className="rounded-[18px] overflow-hidden card-green-soft animate-slide-in bg-white"
+      className="rounded-[18px] overflow-hidden card-green-soft animate-slide-in bg-white flex-1 flex flex-col"
       style={{ border: `3px solid ${C.secondaryGreen}` }}
       data-testid="public-next-card"
     >
+      {/* Header */}
       <div
-        className="py-3 text-center"
+        className="py-3 text-center flex-shrink-0"
         style={{ background: `linear-gradient(180deg, ${C.secondaryGreen} 0%, ${C.primaryGreen} 100%)` }}
       >
         <h2
           className="font-poppins font-black uppercase tracking-[0.25em] text-white text-lg md:text-xl lg:text-2xl"
           style={{ textShadow: "0 2px 4px rgba(0,0,0,0.4)" }}
         >
-          Next
+          Next &amp; Upcoming
         </h2>
       </div>
-      <div className="bg-white px-4 md:px-7 lg:px-8 py-5 md:py-7 text-center min-h-[220px] flex flex-col justify-center overflow-hidden">
-        {reg ? (
-          <>
-            <div
-              className="font-poppins leading-[0.9] tracking-tight whitespace-nowrap mx-auto max-w-full"
-              style={{
-                fontSize: "clamp(2.25rem, 6.5vw, 5.5rem)",
-                fontWeight: 900,
-                color: C.secondaryGreen,
-              }}
-              data-testid="public-next-token"
-            >
-              {reg.token}
-            </div>
-            <div
-              className="font-poppins font-extrabold leading-tight mt-3 md:mt-4 truncate px-2"
-              style={{ fontSize: "clamp(1.15rem, 2.2vw, 2.1rem)", color: C.primaryGreen }}
-              data-testid="public-next-church"
-              title={reg.church_name}
-            >
-              {reg.church_name}
-            </div>
-            <div
-              className="font-poppins font-semibold mt-1 truncate px-2"
-              style={{ fontSize: "clamp(0.95rem, 1.5vw, 1.4rem)", color: C.secondaryGreen }}
-              data-testid="public-next-category"
-              title={reg.category_name}
-            >
-              {reg.category_name}
-            </div>
-          </>
-        ) : (
-          <div className="text-neutral-500 italic text-xl py-4">— No next participant —</div>
-        )}
+      {/* Two rows */}
+      <div className="bg-white flex-1 flex flex-col">
+        <Row reg={next} label="Next" primary />
+        <div className="mx-4 md:mx-6" style={{ height: "1px", background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.5), transparent)" }} />
+        <Row reg={upcoming} label="Upcoming" primary={false} />
       </div>
     </div>
   );
@@ -189,7 +213,7 @@ function NextCard({ reg }) {
 function WaitingPanel({ items }) {
   return (
     <div
-      className="rounded-[18px] overflow-hidden card-blue-soft bg-white h-full flex flex-col animate-slide-in"
+      className="rounded-[18px] overflow-hidden card-blue-soft bg-white flex-1 flex flex-col animate-slide-in w-full"
       style={{ border: `2px solid ${C.border}` }}
       data-testid="public-waiting-card"
     >
@@ -336,13 +360,34 @@ export default function PublicDisplay() {
   }, []);
 
   const title = state.settings?.event_title || "";
-  // Waiting list = Next + rest of waiting (all currently queued participants except "Now Performing")
-  const waitingList = [
-    ...(state.next ? [state.next] : []),
-    ...state.waiting,
-  ];
+  // upcoming = first item in state.waiting; remaining waiting list = rest
+  const upcoming = state.waiting[0] || null;
+  const waitingList = state.waiting.slice(1);
   const total = (state.now ? 1 : 0) + (state.next ? 1 : 0) + state.waiting.length + state.completed.length;
   const waitingCount = (state.now ? 1 : 0) + (state.next ? 1 : 0) + state.waiting.length;
+
+  // Sync right column height to left column height (equal-column trick)
+  const leftRef = useRef(null);
+  const [colHeight, setColHeight] = useState(null);
+  useEffect(() => {
+    if (!leftRef.current) return;
+    const el = leftRef.current;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const measure = () => {
+      if (mq.matches) setColHeight(el.offsetHeight);
+      else setColHeight(null);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    window.addEventListener("resize", measure);
+    mq.addEventListener?.("change", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+      mq.removeEventListener?.("change", measure);
+    };
+  }, [state.now, state.next, upcoming]);
 
   return (
     <div className="min-h-screen festive-bg text-white relative overflow-x-hidden">
@@ -371,16 +416,16 @@ export default function PublicDisplay() {
           <TitleBanner title={title} />
         </div>
 
-        {/* Main 2-column layout — pushed inward so church + tree in bg are visible */}
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1.05fr)] gap-5 md:gap-6 lg:gap-8 flex-1 lg:mx-auto lg:max-w-[1600px] w-full">
-          {/* Left column: Now + Next */}
-          <div className="flex flex-col gap-5 md:gap-6 min-w-0">
+        {/* Main 2-column layout — flex for guaranteed equal-height columns */}
+        <div className="flex flex-col lg:flex-row gap-5 md:gap-6 lg:gap-8 flex-1 lg:mx-auto lg:max-w-[1600px] w-full items-stretch">
+          {/* Left column: Now + Next/Upcoming */}
+          <div className="flex flex-col gap-5 md:gap-6 min-w-0 lg:flex-[1.2]">
             <NowCard reg={state.now} />
-            <NextCard reg={state.next} />
+            <NextUpcomingCard next={state.next} upcoming={upcoming} />
           </div>
 
           {/* Right column: Waiting */}
-          <div className="min-h-[500px] lg:min-h-0 min-w-0">
+          <div className="min-w-0 flex flex-col lg:flex-[1.05]" style={{ minHeight: "820px" }}>
             <WaitingPanel items={waitingList} />
           </div>
         </div>

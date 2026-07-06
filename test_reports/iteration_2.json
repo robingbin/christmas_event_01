@@ -1,0 +1,28 @@
+{
+  "summary": "Verified both PublicDisplay UI bug fixes end-to-end via Playwright + backend API seeding. Bug 1 (ellipsis truncation of Next church/category when Upcoming is empty) — FIXED: full church name 'CSI Chothavilai Parish Church' and even the longer variant 'CSI Chothavilai Parish Church of the Holy Trinity' render fully in [data-testid='public-next-church'], with textOverflow='clip' (no ellipsis) and no U+2026 character. Bug 2 (celebration burst text overlay) — FIXED: after triggering /api/registrations/{id}/complete, the [data-testid='celebration-overlay'] appears with 90 .confetti-piece elements, 2 .celebration-ring elements, and 3 lucide SVG icons (PartyPopper/Sparkles/PartyPopper). Overlay.textContent is empty — no 'Now Performing', no 'KAS-002' token text. Overlay auto-hides after ~3.8s. Celebration does NOT trigger on first page load (isFirstRenderRef guard works). Regressions all pass — Tamil title banner, NowCard red-bordered token/church/category, waiting list, stats bar, shooting stars, bg stars all render.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "PublicDisplay Next & Upcoming card", "issues": ["Minor: inline style `display: '-webkit-box'` on public-next-church/category computes to `display: flow-root` in Chromium (React style-prop quirk). Effect: -webkit-line-clamp: 2 does not actually clamp to 2 lines because the computed display is not -webkit-box. In practice this is fine for the bug fix — text no longer gets ellipsis truncated; long names simply wrap freely (break-words) to as many lines as needed. If a strict 2-line clamp is desired, define a Tailwind `.line-clamp-2` utility class (or use the built-in `line-clamp-2` from @tailwindcss/line-clamp) instead of the inline style so it applies as a stylesheet rule where `-webkit-box` is preserved."]}
+    ]
+  },
+  "test_report_links": ["/app/test_reports/iteration_2.json"],
+  "action_items": [
+    "OPTIONAL polish: replace the inline `display: '-webkit-box'` style with the Tailwind `line-clamp-2` class (add plugin if missing) so line-clamp actually caps at 2 lines. Not blocking — both reported bugs are fixed."
+  ],
+  "critical_code_review_comments": [
+    "PublicDisplay.js celebration useEffect correctly guards first render with isFirstRenderRef and tracks state.now.id via prevNowIdRef — no false positives on initial mount, verified.",
+    "CelebrationOverlay contains only visual elements (confetti/rings/icons), no text nodes — bug 2 fix is clean.",
+    "React inline `style={{ display: '-webkit-box' }}` is normalised by React/Chromium and can lose the -webkit- vendor prefix in computed styles. If a real line-clamp is intended, prefer a CSS class in a stylesheet where the vendor-prefixed value is preserved verbatim."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend-only iteration)", "frontend": "100% (both bug fixes verified + regressions pass)"},
+  "test_credentials": "admin/admin123, registration/reg123 — used for reset-event, seeding registrations, and completing 'now performing'",
+  "seed_data_creation": "Ephemeral: reset-event API called before and after each phase. Bug 1: 2 registrations (First Church, CSI Chothavilai Parish Church) + extra long-name variant. Bug 2: 3 registrations (Alpha/Beta/Gamma Church). All cleaned up via reset-event at end.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "PublicDisplay.js NextUpcomingCard Row uses inline `display: '-webkit-box'` + WebkitLineClamp: 2 which computes to display: flow-root in Chromium, so line-clamp doesn't actually clamp — but the fix intent (no ellipsis) is achieved. If future tests require exactly 2-line clamping, main agent should switch to a CSS class. CelebrationOverlay is triggered only when state.now.id transitions to a new non-null value AFTER first render; to reproduce, load /, then call POST /api/registrations/{now_id}/complete and wait for the Socket.IO 'update' event.",
+  "rca of the issue": "Bug 1 root cause: Row component previously applied Tailwind `truncate` (white-space: nowrap; overflow: hidden; text-overflow: ellipsis) causing long church names to be clipped with '…'. Fix replaced `truncate` with inline `display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;` + `break-words`, so text wraps naturally. Verified: DOM shows full text; computed textOverflow is 'clip' not 'ellipsis'. Bug 2 root cause: CelebrationOverlay previously rendered a large 'NOW PERFORMING <TOKEN>' burst text via a `<div>` wrapped around a token prop. Fix removed the token prop and all text nodes, keeping only .confetti-piece divs, .celebration-ring divs, and 3 lucide-react icons. Verified: overlay.textContent === '' after the transition."
+}

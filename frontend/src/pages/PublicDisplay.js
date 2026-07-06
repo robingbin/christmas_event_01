@@ -153,10 +153,14 @@ function NextUpcomingCard({ next, upcoming }) {
             {reg.token}
           </div>
           <div
-            className="font-poppins font-extrabold leading-tight mt-2 md:mt-3 truncate px-2"
+            className="font-poppins font-extrabold leading-tight mt-2 md:mt-3 px-2 break-words"
             style={{
               fontSize: primary ? "clamp(1.05rem, 1.9vw, 1.85rem)" : "clamp(0.95rem, 1.6vw, 1.5rem)",
               color: C.primaryGreen,
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
             }}
             data-testid={primary ? "public-next-church" : "public-upcoming-church"}
             title={reg.church_name}
@@ -164,10 +168,14 @@ function NextUpcomingCard({ next, upcoming }) {
             {reg.church_name}
           </div>
           <div
-            className="font-poppins font-semibold mt-1 truncate px-2"
+            className="font-poppins font-semibold mt-1 px-2 break-words"
             style={{
               fontSize: primary ? "clamp(0.9rem, 1.4vw, 1.3rem)" : "clamp(0.85rem, 1.2vw, 1.15rem)",
               color: C.secondaryGreen,
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
             }}
             data-testid={primary ? "public-next-category" : "public-upcoming-category"}
             title={reg.category_name}
@@ -331,7 +339,7 @@ function StatsBar({ total, waiting, completed }) {
 }
 
 /* ================= Celebration Overlay (fires when Now Performing changes) ================= */
-function CelebrationOverlay({ token }) {
+function CelebrationOverlay() {
   const colors = ["#B71C1C", "#D4AF37", "#FFD54F", "#FFFFFF", "#14532D", "#0D47A1", "#8E1414"];
   // Generate confetti pieces once
   const pieces = Array.from({ length: 90 }, (_, i) => {
@@ -377,34 +385,13 @@ function CelebrationOverlay({ token }) {
         <div className="celebration-ring rounded-full border-4" style={{ width: 220, height: 220, borderColor: "#B71C1C", boxShadow: "0 0 30px rgba(183,28,28,0.5)", animationDelay: "0.3s" }} />
       </div>
 
-      {/* Central burst text */}
+      {/* Central burst — icons only, no text */}
       <div className="absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2 text-center celebration-burst">
-        <div className="flex items-center justify-center gap-3 md:gap-4 mb-2">
-          <PartyPopper className="w-12 h-12 md:w-16 md:h-16 text-gold" fill="#FFD54F" />
-          <Sparkles className="w-10 h-10 md:w-14 md:h-14 text-white" />
-          <PartyPopper className="w-12 h-12 md:w-16 md:h-16 text-cranberry" fill="#B71C1C" />
+        <div className="flex items-center justify-center gap-4 md:gap-6">
+          <PartyPopper className="w-16 h-16 md:w-24 md:h-24 text-gold" fill="#FFD54F" style={{ filter: "drop-shadow(0 0 20px rgba(255,213,79,0.9))" }} />
+          <Sparkles className="w-14 h-14 md:w-20 md:h-20 text-white" style={{ filter: "drop-shadow(0 0 20px rgba(255,255,255,0.9))" }} />
+          <PartyPopper className="w-16 h-16 md:w-24 md:h-24 text-cranberry" fill="#B71C1C" style={{ filter: "drop-shadow(0 0 20px rgba(183,28,28,0.8))" }} />
         </div>
-        <div
-          className="font-poppins font-black uppercase tracking-[0.25em] text-white"
-          style={{
-            fontSize: "clamp(2rem, 5vw, 4rem)",
-            textShadow: "0 0 30px rgba(212,175,55,0.9), 0 4px 12px rgba(0,0,0,0.6)",
-          }}
-        >
-          Now Performing
-        </div>
-        {token && (
-          <div
-            className="font-poppins font-black mt-2"
-            style={{
-              fontSize: "clamp(3rem, 8vw, 7rem)",
-              color: "#FFD54F",
-              textShadow: "0 0 40px rgba(255,213,79,1), 0 4px 20px rgba(0,0,0,0.6)",
-            }}
-          >
-            {token}
-          </div>
-        )}
       </div>
     </div>
   );
@@ -493,7 +480,7 @@ export default function PublicDisplay() {
       <SnowLayer count={110} color="#FFFFFF" />
 
       {/* Celebration overlay — renders when Now Performing changes */}
-      {celebration && <CelebrationOverlay token={celebration.token} />}
+      {celebration && <CelebrationOverlay />}
 
       {/* Twinkling background stars */}
       <Star className="bg-star w-4 h-4" style={{ top: "18%", left: "38%", animationDelay: "0s" }} fill="currentColor" />

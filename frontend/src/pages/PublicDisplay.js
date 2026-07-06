@@ -130,7 +130,7 @@ function NowCard({ reg }) {
 /* ================= Next + Upcoming Card ================= */
 function NextUpcomingCard({ next, upcoming }) {
   const Row = ({ reg, label, primary }) => (
-    <div className="flex-1 flex flex-col justify-center text-center py-4 md:py-5 px-3 md:px-4 overflow-hidden">
+    <div className="flex-1 flex flex-col justify-center text-center py-4 md:py-5 px-3 md:px-4">
       <div
         className="font-poppins font-black uppercase tracking-[0.28em] text-xs md:text-sm mb-2"
         style={{ color: primary ? C.red : C.royalBlue, letterSpacing: "0.28em" }}
@@ -153,14 +153,13 @@ function NextUpcomingCard({ next, upcoming }) {
             {reg.token}
           </div>
           <div
-            className="font-poppins font-extrabold leading-tight mt-2 md:mt-3 px-2 break-words"
+            className="font-poppins font-extrabold mt-2 md:mt-3 px-2"
             style={{
               fontSize: primary ? "clamp(1.05rem, 1.9vw, 1.85rem)" : "clamp(0.95rem, 1.6vw, 1.5rem)",
               color: C.primaryGreen,
-              display: "-webkit-box",
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: "vertical",
-              overflow: "hidden",
+              lineHeight: 1.3,
+              wordBreak: "break-word",
+              overflowWrap: "anywhere",
             }}
             data-testid={primary ? "public-next-church" : "public-upcoming-church"}
             title={reg.church_name}
@@ -168,14 +167,13 @@ function NextUpcomingCard({ next, upcoming }) {
             {reg.church_name}
           </div>
           <div
-            className="font-poppins font-semibold mt-1 px-2 break-words"
+            className="font-poppins font-semibold mt-1 px-2"
             style={{
               fontSize: primary ? "clamp(0.9rem, 1.4vw, 1.3rem)" : "clamp(0.85rem, 1.2vw, 1.15rem)",
               color: C.secondaryGreen,
-              display: "-webkit-box",
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: "vertical",
-              overflow: "hidden",
+              lineHeight: 1.3,
+              wordBreak: "break-word",
+              overflowWrap: "anywhere",
             }}
             data-testid={primary ? "public-next-category" : "public-upcoming-category"}
             title={reg.category_name}

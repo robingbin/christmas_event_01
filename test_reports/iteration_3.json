@@ -1,0 +1,24 @@
+{
+  "summary": "Iteration 3 — verified BUG FIX for vertical top-half clipping of church/category text in the Next & Upcoming card on PublicDisplay. Ran 5-phase Playwright + backend-API test against production URL. All phases PASS: (1) 1 now + 1 next only — public-next-church='Chothavilai' and public-next-category='Kaliyal Junior' render with boxHeight >= line-height, overflow:visible, display:block, scrollHeight===clientHeight, no clipping; Upcoming row shows '— No participant —' placeholder correctly. (2) Long church name 'CSI Chothavilai Parish Trinity Church' as NEXT — fully rendered, no clipping, fits one line at 1920px. (3) 3 registrations (now+next+upcoming) — all 4 text elements (next/upcoming church+category) render fully with no clipping. (4) Celebration overlay after POST /api/registrations/{id}/complete — 90 confetti + 2 rings + 3 SVG icons, textContent empty. (5) Regressions all present — Tamil title banner, Now card token/church/category, Waiting card, stat-total/waiting/completed/time, shooting stars, bg stars.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_3.json"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "PublicDisplay.js NextUpcomingCard Row now correctly uses lineHeight:1.3, wordBreak:'break-word', overflowWrap:'anywhere' with NO overflow:hidden and NO -webkit-box + line-clamp — measured computed styles confirm overflow:'visible', display:'block', lineClamp:'none'. Text is no longer clipped.",
+    "Row parent flex container has no overflow-hidden anymore — verified by measuring scrollHeight === clientHeight on all 4 text elements.",
+    "Celebration guard (isFirstRenderRef + prevNowIdRef) still works — overlay only fires on transition, not initial load. Verified via full reload before Phase 4."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend-only iteration; all 6 API calls used for seeding returned 200)", "frontend": "100% (5/5 phases pass, all measurements below)"},
+  "test_credentials": "admin/admin123, registration/reg123 — used for reset-event, seeding registrations, and completing 'now performing'",
+  "seed_data_creation": "Ephemeral: reset-event API called before each phase. Phase 1: 2 regs (Chothavilai twice, KAJ). Phase 2: 2 regs (First Church + 'CSI Chothavilai Parish Trinity Church'). Phase 3: added third 'Third Church of Kaliyal'. Phase 4: completed the current 'now'. Final reset-event cleanup called.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Bug fix is fully verified. Measured computed styles on [data-testid='public-next-church'], [data-testid='public-next-category'], [data-testid='public-upcoming-church'], [data-testid='public-upcoming-category']: overflow=visible, display=block, lineClamp=none, boxHeight>=lineHeight, scrollHeight===clientHeight. Screenshots at /app/test_reports/phase1..5_*.png visually confirm no top-half clipping — 'Chothavilai' and 'Kaliyal Junior' letters render top-to-bottom completely. Long name 'CSI Chothavilai Parish Trinity Church' fits on one line at 1920px viewport (would wrap at narrower widths). No further action needed.",
+  "rca of the issue": "Root cause of Iteration 2 residual visible clipping: PublicDisplay.js Row had inline style `display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical', overflow:'hidden'` on church/category divs, PLUS Row parent flex had `overflow-hidden`. In Chromium, React's inline style loses the `-webkit-` vendor prefix on the `display` value, so computed display became `flow-root` instead of `-webkit-box`. Combined with `overflow:hidden` on the child AND the flex-parent, the container's height was constrained smaller than the actual text line-height (~38px), causing the top half of every glyph to be clipped. Fix applied in this iteration: removed `-webkit-box`, `WebkitLineClamp`, `WebkitBoxOrient`, `overflow:hidden` from both church/category divs; removed `overflow-hidden` from Row's flex parent; kept only `lineHeight:1.3, wordBreak:'break-word', overflowWrap:'anywhere'`. Now boxHeight matches lineHeight naturally and text wraps freely across multiple lines with full glyph visibility. Verified via getComputedStyle + getBoundingClientRect measurements on all 4 target elements across 3 different data setups (1-next-no-upcoming, long-name-next-no-upcoming, next+upcoming-both-populated)."
+}

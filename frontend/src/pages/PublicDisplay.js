@@ -407,9 +407,6 @@ export default function PublicDisplay() {
       <div className="shooting-star" style={{ top: "38%", right: "-10%", animationDuration: "7s",  animationDelay: "6s" }} />
       <div className="shooting-star" style={{ top: "15%", right: "-10%", animationDuration: "5.5s", animationDelay: "9s" }} />
 
-      {/* Santa crossing */}
-      <div className="santa-crossing" aria-hidden="true">🎅🛷</div>
-
       <div className="relative z-10 pt-6 md:pt-8 pb-6 px-4 md:px-6 lg:px-10 xl:px-16 max-w-[1920px] mx-auto min-h-screen flex flex-col">
         {/* Title */}
         <div className="mb-6 md:mb-8">

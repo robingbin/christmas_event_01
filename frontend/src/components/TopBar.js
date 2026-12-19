@@ -1,6 +1,7 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate, Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import LiveBadge from "@/components/LiveBadge";
 import { LogOut, TreePine, Monitor } from "lucide-react";
 
 export default function TopBar({ title, subtitle, showDisplayLink = true }) {
@@ -22,6 +23,7 @@ export default function TopBar({ title, subtitle, showDisplayLink = true }) {
           <h1 className="font-serif text-lg md:text-xl text-evergreen font-bold truncate">{title}</h1>
           {subtitle && <p className="text-xs text-evergreen/60 truncate">{subtitle}</p>}
         </div>
+        <LiveBadge />
         {user && (
           <div className="hidden sm:flex items-center gap-2 text-sm text-evergreen/70 mr-2">
             <span className="font-medium">{user.username}</span>

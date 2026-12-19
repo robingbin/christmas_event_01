@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import api, { apiErrorMessage } from "@/lib/api";
-import { getSocket } from "@/lib/socket";
+import { useLive } from "@/lib/useLive";
+import { printSlip } from "@/lib/printSlip";
+import { tidy, cleanMobile, isMobile, findDuplicate, churchNames } from "@/lib/registration";
 import TopBar from "@/components/TopBar";
 import SnowLayer from "@/components/SnowLayer";
 import { Card } from "@/components/ui/card";
@@ -12,7 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Sparkles, Pencil, Trash2, Search } from "lucide-react";
+import { Sparkles, Pencil, Trash2, Search, Printer, AlertTriangle } from "lucide-react";
 
 export default function RegistrationPage() {
   const [categories, setCategories] = useState([]);
@@ -21,36 +23,41 @@ export default function RegistrationPage() {
   const [submitting, setSubmitting] = useState(false);
   const [successToken, setSuccessToken] = useState(null);
   const [search, setSearch] = useState("");
+  const [eventTitle, setEventTitle] = useState("");
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
 
   const load = async () => {
     try {
-      const [cats, regs] = await Promise.all([
+      const [cats, regs, settings] = await Promise.all([
         api.get("/categories"),
         api.get("/registrations"),
+        api.get("/settings"),
       ]);
+      setEventTitle(settings.data.event_title || "");
       setCategories(cats.data.filter((c) => c.active));
       setRegistrations(regs.data);
-    } catch (e) { toast.error(apiErrorMessage(e)); }
+    } catch (e) { toast.error(apiErrorMessage(e), { id: "load-error" }); }
   };
 
-  useEffect(() => {
-    load();
-    const sock = getSocket();
-    const h = () => load();
-    sock.on("update", h);
-    return () => sock.off("update", h);
-  }, []);
+  useLive(load);
 
   const onSubmit = async (e) => {
     e.preventDefault();
+    if (!isMobile(form.mobile)) {
+      toast.error("Enter a 10-digit mobile number");
+      return;
+    }
     setSubmitting(true);
     try {
-      const { data } = await api.post("/registrations", form);
+      const { data } = await api.post("/registrations", {
+        ...form,
+        church_name: tidy(form.church_name),
+        incharge_name: tidy(form.incharge_name),
+        mobile: cleanMobile(form.mobile),
+      });
       setSuccessToken(data);
       setForm({ church_name: "", category_id: "", incharge_name: "", mobile: "" });
-      toast.success(`Registered: ${data.token}`);
     } catch (err) {
       toast.error(apiErrorMessage(err));
     } finally {
@@ -79,6 +86,8 @@ export default function RegistrationPage() {
     } catch (e) { toast.error(apiErrorMessage(e)); }
   };
 
+  const duplicate = findDuplicate(registrations, form);
+
   const filtered = registrations.filter((r) => {
     const q = search.toLowerCase();
     return !q ||
@@ -104,12 +113,17 @@ export default function RegistrationPage() {
                   <Label className="text-evergreen">Church Name</Label>
                   <Input
                     data-testid="reg-church-input"
+                    list="church-names"
+                    autoComplete="off"
                     value={form.church_name}
                     onChange={(e) => setForm({ ...form, church_name: e.target.value })}
                     required
                     placeholder="e.g., St. Peter's Church"
                     className="bg-white border-evergreen/20"
                   />
+                  <datalist id="church-names">
+                    {churchNames(registrations).map((n) => <option key={n} value={n} />)}
+                  </datalist>
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-evergreen">Category</Label>
@@ -143,6 +157,7 @@ export default function RegistrationPage() {
                   <Label className="text-evergreen">Mobile Number</Label>
                   <Input
                     data-testid="reg-mobile-input"
+                    type="tel"
                     value={form.mobile}
                     onChange={(e) => setForm({ ...form, mobile: e.target.value })}
                     required
@@ -150,6 +165,12 @@ export default function RegistrationPage() {
                     className="bg-white border-evergreen/20"
                   />
                 </div>
+                {duplicate && (
+                  <div className="flex gap-2 rounded-lg border border-gold bg-gold/10 p-3 text-sm text-evergreen" role="alert" data-testid="reg-duplicate-warning">
+                    <AlertTriangle className="w-5 h-5 text-goldDark flex-shrink-0" />
+                    <span>This church already has <b>{duplicate.token}</b> in this category. Register again only if it is a second team.</span>
+                  </div>
+                )}
                 <Button
                   type="submit"
                   disabled={submitting || !form.category_id}
@@ -163,9 +184,9 @@ export default function RegistrationPage() {
 
             {/* List */}
             <Card className="lg:col-span-3 p-6 bg-white/95 border-gold/20 shadow-md">
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h2 className="font-serif text-2xl text-evergreen font-bold">All Registrations ({registrations.length})</h2>
-                <div className="relative w-64">
+                <div className="relative w-full sm:w-64">
                   <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-evergreen/40" />
                   <Input
                     data-testid="reg-search-input"
@@ -191,7 +212,7 @@ export default function RegistrationPage() {
                     <TableBody data-testid="reg-list-table">
                       {filtered.map((r) => (
                         <TableRow key={r.id} className="hover:bg-gold/5">
-                          <TableCell className="font-serif font-bold text-cranberry">{r.token}</TableCell>
+                          <TableCell className="font-serif font-bold text-cranberry whitespace-nowrap">{r.token}</TableCell>
                           <TableCell>{r.church_name}</TableCell>
                           <TableCell className="text-sm">{r.category_name}</TableCell>
                           <TableCell>
@@ -199,7 +220,10 @@ export default function RegistrationPage() {
                               {r.status === "completed" ? "Completed" : "Waiting"}
                             </span>
                           </TableCell>
-                          <TableCell className="text-right space-x-1">
+                          <TableCell className="text-right space-x-1 whitespace-nowrap">
+                            <Button size="icon" variant="ghost" onClick={() => printSlip(r, eventTitle)} title="Print slip" aria-label={`Print slip for ${r.token}`} data-testid={`reg-print-btn-${r.token}`}>
+                              <Printer className="w-4 h-4" />
+                            </Button>
                             <Button size="icon" variant="ghost" onClick={() => setEditing({ ...r })} data-testid={`reg-edit-btn-${r.token}`}>
                               <Pencil className="w-4 h-4" />
                             </Button>
@@ -240,7 +264,10 @@ export default function RegistrationPage() {
               <div className="text-sm text-evergreen/60">{successToken.category_name}</div>
             </div>
           )}
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:space-x-0">
+            <Button onClick={() => printSlip(successToken, eventTitle)} variant="outline" className="w-full border-evergreen text-evergreen" data-testid="reg-success-print-btn">
+              <Printer className="w-4 h-4 mr-2" /> Print Slip
+            </Button>
             <Button onClick={() => setSuccessToken(null)} className="w-full bg-evergreen hover:bg-evergreenDark text-cream" data-testid="reg-success-close-btn">
               Register Another
             </Button>

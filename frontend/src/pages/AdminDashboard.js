@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import api, { apiErrorMessage } from "@/lib/api";
-import { getSocket } from "@/lib/socket";
+import { useLive } from "@/lib/useLive";
 import TopBar from "@/components/TopBar";
 import SnowLayer from "@/components/SnowLayer";
 import { Card } from "@/components/ui/card";
@@ -33,13 +33,7 @@ export default function AdminDashboard() {
     } catch (e) { console.error(e); }
   };
 
-  useEffect(() => {
-    load();
-    const sock = getSocket();
-    const h = () => load();
-    sock.on("update", h);
-    return () => sock.off("update", h);
-  }, []);
+  useLive(load);
 
   return (
     <div className="min-h-screen cream-bg relative">

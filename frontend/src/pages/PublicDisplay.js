@@ -1,8 +1,10 @@
 import { useEffect, useState, useRef } from "react";
 import api from "@/lib/api";
-import { getSocket } from "@/lib/socket";
+import { useLive } from "@/lib/useLive";
+import { unlockSound, playChime } from "@/lib/chime";
+import LiveBadge from "@/components/LiveBadge";
 import SnowLayer from "@/components/SnowLayer";
-import { Users, Hourglass, CheckCircle2, Clock, Star, PartyPopper, Sparkles } from "lucide-react";
+import { Users, Hourglass, CheckCircle2, Clock, Star, PartyPopper, Sparkles, Megaphone, Volume2, VolumeX, Maximize } from "lucide-react";
 
 /* ================= Palette ================= */
 const C = {
@@ -29,7 +31,7 @@ function useNow() {
 }
 
 /* ================= Title Banner ================= */
-function TitleBanner({ title }) {
+function TitleBanner({ title, logo }) {
   // Split so first line = dark green, remaining lines = red subtitle
   const lines = (title || "").split("\n").filter(Boolean);
   const primary = lines[0] || title || "";
@@ -38,10 +40,20 @@ function TitleBanner({ title }) {
   return (
     <div className="flex justify-center px-4">
       <div
-        className="title-banner rounded-[30px] px-8 md:px-14 py-4 md:py-6 text-center max-w-5xl"
+        className="title-banner rounded-[30px] px-6 md:px-12 py-4 md:py-6 tv:py-[1.6vh] text-center max-w-5xl tv:max-w-[72vw] flex items-center justify-center gap-4 md:gap-8"
       >
+        {logo && (
+          <img
+            src={logo}
+            alt=""
+            className="w-14 h-14 md:w-20 md:h-20 rounded-full object-cover flex-shrink-0"
+            onError={(e) => { e.currentTarget.style.display = "none"; }}
+            data-testid="public-logo"
+          />
+        )}
+        <div className="min-w-0">
         <h1
-          className="font-poppins font-black leading-snug text-xl md:text-3xl lg:text-4xl xl:text-5xl"
+          className="font-poppins font-black leading-snug text-xl md:text-3xl tv:text-[min(2.5vw,4.4vh)] tv:leading-snug"
           style={{
             fontFamily: '"Noto Sans Tamil", "Poppins", sans-serif',
             color: C.primaryGreen,
@@ -52,7 +64,7 @@ function TitleBanner({ title }) {
         </h1>
         {subtitle && (
           <p
-            className="font-poppins font-bold mt-2 text-base md:text-xl lg:text-2xl leading-snug"
+            className="font-poppins font-bold mt-2 tv:mt-1 text-base md:text-xl tv:text-[min(1.7vw,3vh)] leading-snug tv:leading-snug"
             style={{
               fontFamily: '"Noto Sans Tamil", "Poppins", sans-serif',
               color: C.red,
@@ -61,22 +73,27 @@ function TitleBanner({ title }) {
             {subtitle}
           </p>
         )}
+        </div>
       </div>
     </div>
   );
 }
 
 /* ================= Now Performing (big, white, red glow) ================= */
+// Long names get smaller letters on the TV, so the category below always stays visible
+const churchSize = (name) =>
+  name.length > 45 ? "tv:text-[min(1.5vw,2.6vh)]" : name.length > 24 ? "tv:text-[min(1.9vw,3.3vh)]" : "tv:text-[min(2.6vw,4.4vh)]";
+
 function NowCard({ reg }) {
   return (
     <div
-      className="rounded-[18px] overflow-hidden card-red-glow animate-slide-in bg-white flex-shrink-0"
+      className="rounded-[18px] overflow-hidden card-red-glow animate-slide-in bg-white flex-shrink-0 flex flex-col tv:flex-[1.3] tv:min-h-0"
       style={{ border: `3px solid ${C.red}` }}
       data-testid="public-now-performing-card"
     >
       {/* Dark red header */}
       <div
-        className="py-3 md:py-4 text-center"
+        className="py-3 md:py-4 tv:py-[1.2vh] text-center flex-shrink-0"
         style={{ background: `linear-gradient(180deg, ${C.red} 0%, ${C.darkRed} 100%)` }}
       >
         <h2
@@ -87,13 +104,12 @@ function NowCard({ reg }) {
         </h2>
       </div>
       {/* Body */}
-      <div className="bg-white px-4 md:px-8 lg:px-10 py-6 md:py-9 text-center min-h-[320px] flex flex-col justify-center overflow-hidden">
+      <div className="bg-white px-4 md:px-8 lg:px-10 py-6 md:py-9 tv:py-[1vh] text-center min-h-[320px] tv:min-h-0 flex-1 flex flex-col justify-center overflow-hidden">
         {reg ? (
           <>
             <div
-              className="font-poppins leading-[0.9] tracking-tight whitespace-nowrap mx-auto max-w-full"
+              className="font-poppins leading-[0.9] tracking-tight whitespace-nowrap mx-auto max-w-full text-[clamp(2.75rem,8.5vw,7.5rem)] tv:text-[min(8.5vw,11vh)]"
               style={{
-                fontSize: "clamp(2.75rem, 8.5vw, 7.5rem)",
                 fontWeight: 900,
                 color: C.red,
                 textShadow: `2px 2px 0 rgba(212,175,55,0.18)`,
@@ -103,16 +119,16 @@ function NowCard({ reg }) {
               {reg.token}
             </div>
             <div
-              className="font-poppins font-extrabold leading-tight mt-4 md:mt-6 truncate px-2"
-              style={{ fontSize: "clamp(1.4rem, 2.6vw, 2.75rem)", color: C.primaryGreen }}
+              className={`font-poppins font-extrabold leading-tight mt-4 md:mt-6 tv:mt-[1.4vh] px-2 text-[clamp(1.4rem,2.6vw,2.75rem)] ${churchSize(reg.church_name)}`}
+              style={{ overflowWrap: "anywhere", color: C.primaryGreen }}
               data-testid="public-now-performing-church"
               title={reg.church_name}
             >
               {reg.church_name}
             </div>
             <div
-              className="font-poppins font-semibold mt-2 truncate px-2"
-              style={{ fontSize: "clamp(1.05rem, 1.8vw, 1.85rem)", color: C.secondaryGreen }}
+              className="font-poppins font-semibold mt-2 tv:mt-[0.6vh] tv:leading-tight truncate px-2 text-[clamp(1.05rem,1.8vw,1.85rem)] tv:text-[min(1.8vw,3vh)]"
+              style={{ color: C.secondaryGreen }}
               data-testid="public-now-performing-category"
               title={reg.category_name}
             >
@@ -130,9 +146,9 @@ function NowCard({ reg }) {
 /* ================= Next + Upcoming Card ================= */
 function NextUpcomingCard({ next, upcoming }) {
   const Row = ({ reg, label, primary }) => (
-    <div className="flex-1 flex flex-col justify-center text-center py-4 md:py-5 px-3 md:px-4">
+    <div className="flex-1 min-w-0 flex flex-col justify-center text-center py-4 md:py-5 tv:py-[0.8vh] px-3 md:px-4">
       <div
-        className="font-poppins font-black uppercase tracking-[0.28em] text-xs md:text-sm mb-2"
+        className="font-poppins font-black uppercase tracking-[0.28em] text-xs md:text-sm tv:text-[max(11px,1.5vh)] tv:leading-none mb-2 tv:mb-[0.8vh]"
         style={{ color: primary ? C.red : C.royalBlue, letterSpacing: "0.28em" }}
       >
         {label}
@@ -140,11 +156,8 @@ function NextUpcomingCard({ next, upcoming }) {
       {reg ? (
         <>
           <div
-            className="font-poppins leading-[0.9] tracking-tight whitespace-nowrap mx-auto max-w-full"
+            className={`font-poppins leading-[0.9] tracking-tight whitespace-nowrap mx-auto max-w-full ${primary ? "text-[clamp(2rem,5.5vw,4.5rem)] tv:text-[min(3.9vw,5.8vh)]" : "text-[clamp(1.75rem,4.5vw,3.5rem)] tv:text-[min(3.3vw,5.2vh)]"}`}
             style={{
-              fontSize: primary
-                ? "clamp(2rem, 5.5vw, 4.5rem)"
-                : "clamp(1.75rem, 4.5vw, 3.5rem)",
               fontWeight: 900,
               color: C.secondaryGreen,
             }}
@@ -153,9 +166,8 @@ function NextUpcomingCard({ next, upcoming }) {
             {reg.token}
           </div>
           <div
-            className="font-poppins font-extrabold mt-2 md:mt-3 px-2"
+            className={`font-poppins font-extrabold mt-2 md:mt-3 tv:mt-[1vh] px-2 ${primary ? "text-[clamp(1.05rem,1.9vw,1.85rem)] tv:text-[min(1.4vw,2vh)]" : "text-[clamp(0.95rem,1.6vw,1.5rem)] tv:text-[min(1.3vw,2vh)]"}`}
             style={{
-              fontSize: primary ? "clamp(1.05rem, 1.9vw, 1.85rem)" : "clamp(0.95rem, 1.6vw, 1.5rem)",
               color: C.primaryGreen,
               lineHeight: 1.3,
               wordBreak: "break-word",
@@ -167,9 +179,8 @@ function NextUpcomingCard({ next, upcoming }) {
             {reg.church_name}
           </div>
           <div
-            className="font-poppins font-semibold mt-1 px-2"
+            className={`font-poppins font-semibold mt-1 tv:mt-0 px-2 ${primary ? "text-[clamp(0.9rem,1.4vw,1.3rem)]" : "text-[clamp(0.85rem,1.2vw,1.15rem)]"} tv:text-[min(1.1vw,1.8vh)]`}
             style={{
-              fontSize: primary ? "clamp(0.9rem, 1.4vw, 1.3rem)" : "clamp(0.85rem, 1.2vw, 1.15rem)",
               color: C.secondaryGreen,
               lineHeight: 1.3,
               wordBreak: "break-word",
@@ -189,13 +200,13 @@ function NextUpcomingCard({ next, upcoming }) {
 
   return (
     <div
-      className="rounded-[18px] overflow-hidden card-green-soft animate-slide-in bg-white flex-1 flex flex-col"
+      className="rounded-[18px] overflow-hidden card-green-soft animate-slide-in bg-white flex-1 flex flex-col tv:min-h-0"
       style={{ border: `3px solid ${C.secondaryGreen}` }}
       data-testid="public-next-card"
     >
       {/* Header */}
       <div
-        className="py-3 text-center flex-shrink-0"
+        className="py-3 tv:py-[0.9vh] text-center flex-shrink-0"
         style={{ background: `linear-gradient(180deg, ${C.secondaryGreen} 0%, ${C.primaryGreen} 100%)` }}
       >
         <h2
@@ -206,9 +217,9 @@ function NextUpcomingCard({ next, upcoming }) {
         </h2>
       </div>
       {/* Two rows */}
-      <div className="bg-white flex-1 flex flex-col">
+      <div className="bg-white flex-1 flex flex-col tv:flex-row tv:min-h-0 tv:overflow-hidden">
         <Row reg={next} label="Next" primary />
-        <div className="mx-4 md:mx-6" style={{ height: "1px", background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.5), transparent)" }} />
+        <div className="mx-4 md:mx-6 h-px tv:mx-0 tv:my-4 tv:h-auto tv:w-px flex-shrink-0" style={{ background: "linear-gradient(90deg, transparent, rgba(212,175,55,0.5), transparent)" }} />
         <Row reg={upcoming} label="Upcoming" primary={false} />
       </div>
     </div>
@@ -216,16 +227,44 @@ function NextUpcomingCard({ next, upcoming }) {
 }
 
 /* ================= Waiting Panel (blue header, table) ================= */
+const TV_QUERY = "(min-width: 1024px) and (min-height: 680px)"; // same as the "tv" screen in tailwind.config.js
+const ROW_HEIGHT = 60;
+const PAGE_SECONDS = 8;
+
 function WaitingPanel({ items }) {
+  // On a TV nobody can scroll, so a long list is shown page by page. Phones show it all.
+  const listRef = useRef(null);
+  const [perPage, setPerPage] = useState(Infinity);
+  const [page, setPage] = useState(0);
+  useEffect(() => {
+    const el = listRef.current;
+    const mq = window.matchMedia(TV_QUERY);
+    const measure = () => setPerPage(mq.matches ? Math.max(1, Math.floor(el.clientHeight / ROW_HEIGHT)) : Infinity);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    mq.addEventListener("change", measure);
+    return () => { ro.disconnect(); mq.removeEventListener("change", measure); };
+  }, []);
+
+  const pages = Math.max(1, Math.ceil(items.length / perPage));
+  useEffect(() => {
+    if (pages === 1) { setPage(0); return; }
+    const id = setInterval(() => setPage((n) => n + 1), PAGE_SECONDS * 1000);
+    return () => clearInterval(id);
+  }, [pages]);
+  const current = page % pages;
+  const visible = perPage === Infinity ? items : items.slice(current * perPage, (current + 1) * perPage);
+
   return (
     <div
-      className="rounded-[18px] overflow-hidden card-blue-soft bg-white flex-1 flex flex-col animate-slide-in w-full"
+      className="rounded-[18px] overflow-hidden card-blue-soft bg-white flex-1 flex flex-col animate-slide-in w-full tv:min-h-0"
       style={{ border: `2px solid ${C.border}` }}
       data-testid="public-waiting-card"
     >
       {/* Blue header */}
       <div
-        className="py-3 md:py-4 text-center"
+        className="py-3 md:py-4 tv:py-[1.2vh] text-center flex-shrink-0 relative"
         style={{ background: `linear-gradient(180deg, ${C.royalBlue} 0%, #0A3980 100%)` }}
       >
         <h2
@@ -234,6 +273,11 @@ function WaitingPanel({ items }) {
         >
           Waiting List
         </h2>
+        {pages > 1 && (
+          <span className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full bg-white/20 px-3 py-1 text-sm font-poppins font-bold text-white" data-testid="public-waiting-page">
+            {current + 1} / {pages}
+          </span>
+        )}
       </div>
 
       {/* Column headers */}
@@ -247,19 +291,19 @@ function WaitingPanel({ items }) {
       </div>
 
       {/* Rows */}
-      <div className="flex-1 bg-white overflow-hidden">
+      <div ref={listRef} className="flex-1 bg-white overflow-hidden tv:min-h-0">
         {items.length === 0 ? (
           <div className="p-10 text-center italic text-lg" style={{ color: "#6B7280" }}>
             No one in queue
           </div>
         ) : (
           <ul data-testid="public-waiting-list">
-            {items.map((r, idx) => (
+            {visible.map((r, idx) => (
               <li
                 key={r.id}
                 className="grid grid-cols-[minmax(80px,0.8fr)_minmax(0,2.2fr)_minmax(0,1.6fr)] gap-4 md:gap-6 items-center px-5 md:px-6 animate-slide-in"
                 style={{
-                  minHeight: "60px",
+                  minHeight: `${ROW_HEIGHT}px`,
                   background: idx % 2 === 0 ? "#FFFFFF" : "#F3F4F6",
                   fontSize: "clamp(0.95rem, 1.15vw, 1.2rem)",
                 }}
@@ -315,7 +359,7 @@ function StatsBar({ total, waiting, completed }) {
 
   return (
     <div
-      className="rounded-[18px] p-4 md:p-5"
+      className="rounded-[18px] p-4 md:p-5 tv:py-[1.2vh]"
       style={{
         background: "linear-gradient(180deg, rgba(11,46,26,0.85) 0%, rgba(0,0,0,0.85) 100%)",
         border: `2px solid ${C.border}`,
@@ -394,91 +438,100 @@ function CelebrationOverlay() {
     </div>
   );
 }
-export default function PublicDisplay() {
-  const [state, setState] = useState({ settings: {}, now: null, next: null, waiting: [], completed: [] });
 
-  const loadState = async () => {
+/* ================= Announcement ================= */
+function Announcement({ text }) {
+  return (
+    <div
+      role="status"
+      className="mb-5 tv:mb-[1.6vh] mx-auto w-full lg:max-w-[1600px] rounded-[18px] px-5 py-3 flex items-center justify-center gap-4 text-center animate-slide-in flex-shrink-0"
+      style={{ background: `linear-gradient(90deg, ${C.gold}, ${C.warmGold}, ${C.gold})`, color: C.primaryGreen }}
+      data-testid="public-announcement"
+    >
+      <Megaphone className="w-7 h-7 md:w-9 md:h-9 flex-shrink-0" />
+      <span className="font-bold text-lg md:text-2xl tv:text-[min(2vw,3.4vh)] leading-snug tv:leading-snug" style={{ fontFamily: '"Noto Sans Tamil", "Poppins", sans-serif', overflowWrap: "anywhere" }}>
+        {text}
+      </span>
+    </div>
+  );
+}
+
+/* ================= Screen controls ================= */
+function ScreenControls({ sound, onToggleSound }) {
+  const cls = "rounded-full bg-black/40 p-2 text-white hover:bg-black/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white";
+  return (
+    <div className="absolute right-3 top-3 z-20 flex items-center gap-2">
+      <LiveBadge dark />
+      <button type="button" onClick={onToggleSound} className={cls} aria-pressed={sound} aria-label="Sound" title={sound ? "Sound is on" : "Turn sound on"} data-testid="public-sound-btn">
+        {sound ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+      </button>
+      {document.fullscreenEnabled && (
+        <button
+          type="button"
+          onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())}
+          className={`${cls} hidden lg:block`}
+          aria-label="Full screen"
+          title="Full screen"
+          data-testid="public-fullscreen-btn"
+        >
+          <Maximize className="w-4 h-4" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export default function PublicDisplay() {
+  const [state, setState] = useState(null); // null until the first answer arrives
+  const [celebrating, setCelebrating] = useState(false);
+  const [sound, setSound] = useState(false);
+  const previous = useRef(null);
+
+  useLive(async () => {
     try {
       const { data } = await api.get("/public/state");
       setState(data);
     } catch (e) { console.error(e); }
-  };
+  });
 
   useEffect(() => {
     document.body.classList.add("public-display");
-    const badge = document.getElementById("emergent-badge");
-    if (badge) badge.style.setProperty("display", "none", "important");
-    loadState();
-    const sock = getSocket();
-    const handler = () => loadState();
-    sock.on("update", handler);
-    sock.on("connect", handler);
-    return () => {
-      document.body.classList.remove("public-display");
-      const b = document.getElementById("emergent-badge");
-      if (b) b.style.removeProperty("display");
-      sock.off("update", handler);
-      sock.off("connect", handler);
-    };
+    return () => document.body.classList.remove("public-display");
   }, []);
 
-  const title = state.settings?.event_title || "";
-  // upcoming = first item in state.waiting; remaining waiting list = rest
-  const upcoming = state.waiting[0] || null;
-  const waitingList = state.waiting.slice(1);
-  const total = (state.now ? 1 : 0) + (state.next ? 1 : 0) + state.waiting.length + state.completed.length;
-  const waitingCount = (state.now ? 1 : 0) + (state.next ? 1 : 0) + state.waiting.length;
-
-  // Sync right column height to left column height (equal-column trick)
-  const leftRef = useRef(null);
-  const [colHeight, setColHeight] = useState(null);
-
-  // Celebration trigger — fires when Now Performing token changes to a new value
-  const [celebration, setCelebration] = useState(null); // { token: string } | null
-  const prevNowIdRef = useRef(null);
-  const isFirstRenderRef = useRef(true);
+  // Confetti when the team on stage finishes; a chime whenever a different team is called
   useEffect(() => {
-    const currentId = state.now?.id || null;
-    if (isFirstRenderRef.current) {
-      // Skip the very first load — don't celebrate the initial data fetch
-      if (currentId) isFirstRenderRef.current = false;
-      prevNowIdRef.current = currentId;
-      return;
-    }
-    if (currentId && currentId !== prevNowIdRef.current) {
-      setCelebration({ token: state.now.token });
-      const t = setTimeout(() => setCelebration(null), 3800);
-      prevNowIdRef.current = currentId;
-      return () => clearTimeout(t);
-    }
-    prevNowIdRef.current = currentId;
-  }, [state.now?.id, state.now?.token]);
+    if (!state) return;
+    const before = previous.current;
+    previous.current = state;
+    if (!before || before.now?.id === state.now?.id) return;
+    if (before.now && state.completed.some((r) => r.id === before.now.id)) setCelebrating(true);
+    if (state.now && sound) playChime();
+  }, [state, sound]);
+
   useEffect(() => {
-    if (!leftRef.current) return;
-    const el = leftRef.current;
-    const mq = window.matchMedia("(min-width: 1024px)");
-    const measure = () => {
-      if (mq.matches) setColHeight(el.offsetHeight);
-      else setColHeight(null);
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    window.addEventListener("resize", measure);
-    mq.addEventListener?.("change", measure);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener("resize", measure);
-      mq.removeEventListener?.("change", measure);
-    };
-  }, [state.now, state.next, upcoming]);
+    if (!celebrating) return;
+    const t = setTimeout(() => setCelebrating(false), 3800);
+    return () => clearTimeout(t);
+  }, [celebrating]);
+
+  const toggleSound = async () => {
+    if (sound) { setSound(false); return; }
+    if (await unlockSound()) { setSound(true); playChime(); }
+  };
+
+  const { settings = {}, now = null, next = null, waiting = [], completed = [] } = state || {};
+  const waitingCount = (now ? 1 : 0) + (next ? 1 : 0) + waiting.length;
 
   return (
-    <div className="min-h-screen festive-bg text-white relative overflow-x-hidden">
+    <div
+      className="min-h-screen tv:h-screen tv:overflow-hidden festive-bg text-white relative overflow-x-hidden"
+      style={settings.banner_url ? { backgroundImage: `url(${JSON.stringify(settings.banner_url)})` } : undefined}
+    >
       <SnowLayer count={110} color="#FFFFFF" />
 
       {/* Celebration overlay — renders when Now Performing changes */}
-      {celebration && <CelebrationOverlay />}
+      {celebrating && <CelebrationOverlay />}
 
       {/* Twinkling background stars */}
       <Star className="bg-star w-4 h-4" style={{ top: "18%", left: "38%", animationDelay: "0s" }} fill="currentColor" />
@@ -494,35 +547,39 @@ export default function PublicDisplay() {
       <div className="shooting-star" style={{ top: "38%", right: "-10%", animationDuration: "7s",  animationDelay: "6s" }} />
       <div className="shooting-star" style={{ top: "15%", right: "-10%", animationDuration: "5.5s", animationDelay: "9s" }} />
 
-      <div className="relative z-10 pt-6 md:pt-8 pb-6 px-4 md:px-6 lg:px-10 xl:px-16 max-w-[1920px] mx-auto min-h-screen flex flex-col">
+      <ScreenControls sound={sound} onToggleSound={toggleSound} />
+
+      <div className="relative z-10 pt-14 pb-6 tv:py-[2vh] px-4 md:px-6 lg:px-10 xl:px-16 max-w-[1920px] mx-auto min-h-screen tv:min-h-0 tv:h-full flex flex-col">
         {/* Title */}
-        <div className="mb-6 md:mb-8">
-          <TitleBanner title={title} />
+        <div className="mb-6 md:mb-8 tv:mb-[1.8vh] flex-shrink-0">
+          <TitleBanner title={settings.event_title || ""} logo={settings.logo_url} />
         </div>
 
+        {settings.announcement && <Announcement text={settings.announcement} />}
+
         {/* Main 2-column layout — flex for guaranteed equal-height columns */}
-        <div className="flex flex-col lg:flex-row gap-5 md:gap-6 lg:gap-8 flex-1 lg:mx-auto lg:max-w-[1600px] w-full items-stretch">
+        <div className="flex flex-col lg:flex-row gap-5 md:gap-6 lg:gap-8 flex-1 lg:mx-auto lg:max-w-[1600px] w-full items-stretch tv:min-h-0">
           {/* Left column: Now + Next/Upcoming */}
-          <div className="flex flex-col gap-5 md:gap-6 min-w-0 lg:flex-[1.2]">
-            <NowCard reg={state.now} />
-            <NextUpcomingCard next={state.next} upcoming={upcoming} />
+          <div className="flex flex-col gap-5 md:gap-6 tv:gap-[1.8vh] min-w-0 lg:flex-[1.2] tv:min-h-0">
+            <NowCard reg={now} />
+            <NextUpcomingCard next={next} upcoming={waiting[0] || null} />
           </div>
 
           {/* Right column: Waiting */}
-          <div className="min-w-0 flex flex-col lg:flex-[1.05]" style={{ minHeight: "820px" }}>
-            <WaitingPanel items={waitingList} />
+          <div className="min-w-0 flex flex-col lg:flex-[1.05] tv:min-h-0">
+            <WaitingPanel items={waiting.slice(1)} />
           </div>
         </div>
 
         {/* Stats bar */}
-        <div className="mt-6 md:mt-8 lg:mx-auto lg:max-w-[1500px] w-full">
-          <StatsBar total={total} waiting={waitingCount} completed={state.completed.length} />
+        <div className="mt-6 md:mt-8 tv:mt-[1.8vh] lg:mx-auto lg:max-w-[1500px] w-full flex-shrink-0">
+          <StatsBar total={waitingCount + completed.length} waiting={waitingCount} completed={completed.length} />
         </div>
 
         {/* Merry Christmas footer */}
-        <div className="mt-5 md:mt-6 text-center">
+        <div className={`mt-5 md:mt-6 tv:mt-[1vh] text-center flex-shrink-0 ${settings.announcement ? "tv:hidden" : ""}`}>
           <div
-            className="font-script text-3xl md:text-4xl lg:text-5xl"
+            className="font-script text-3xl md:text-4xl tv:text-[min(2.6vw,4.2vh)] tv:leading-tight"
             style={{
               color: C.warmGold,
               textShadow: `0 0 20px rgba(255,213,79,0.7), 0 2px 4px rgba(0,0,0,0.5)`,

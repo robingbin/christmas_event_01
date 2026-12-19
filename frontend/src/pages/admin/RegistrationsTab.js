@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import api, { apiErrorMessage } from "@/lib/api";
-import { getSocket } from "@/lib/socket";
+import { useLive } from "@/lib/useLive";
+import { tidy, cleanMobile, isMobile, findDuplicate } from "@/lib/registration";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,12 +11,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Pencil, Trash2, Plus, CheckCircle2, Search } from "lucide-react";
+import { Pencil, Trash2, Plus, CheckCircle2, Search, Undo2 } from "lucide-react";
 
 export default function RegistrationsTab() {
   const [regs, setRegs] = useState([]);
   const [cats, setCats] = useState([]);
   const [search, setSearch] = useState("");
+  const [catFilter, setCatFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [addOpen, setAddOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
@@ -30,19 +33,17 @@ export default function RegistrationsTab() {
     } catch (e) { console.error(e); }
   };
 
-  useEffect(() => {
-    load();
-    const sock = getSocket();
-    const h = () => load();
-    sock.on("update", h);
-    return () => sock.off("update", h);
-  }, []);
+  useLive(load);
 
   const activeCats = cats.filter((c) => c.active);
 
   const onAdd = async () => {
+    if (!isMobile(form.mobile)) {
+      toast.error("Enter a 10-digit mobile number");
+      return;
+    }
     try {
-      await api.post("/registrations", form);
+      await api.post("/registrations", { ...form, church_name: tidy(form.church_name), mobile: cleanMobile(form.mobile) });
       toast.success("Registration added");
       setAddOpen(false);
       setForm({ church_name: "", category_id: "", incharge_name: "", mobile: "" });
@@ -78,7 +79,18 @@ export default function RegistrationsTab() {
     } catch (e) { toast.error(apiErrorMessage(e)); }
   };
 
+  const onRestore = async (r) => {
+    try {
+      await api.post(`/registrations/${r.id}/restore`);
+      toast.success(`${r.token} is back on stage`);
+    } catch (e) { toast.error(apiErrorMessage(e)); }
+  };
+
+  const duplicate = findDuplicate(regs, form);
+
   const filtered = regs.filter((r) => {
+    if (catFilter !== "all" && r.category_id !== catFilter) return false;
+    if (statusFilter !== "all" && r.status !== statusFilter) return false;
     const q = search.toLowerCase();
     return !q ||
       r.token.toLowerCase().includes(q) ||
@@ -91,9 +103,24 @@ export default function RegistrationsTab() {
   return (
     <Card className="p-6 bg-white border-gold/20 shadow-md">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h2 className="font-serif text-2xl text-evergreen font-bold">Registrations</h2>
-        <div className="flex items-center gap-2">
-          <div className="relative w-64">
+        <h2 className="font-serif text-2xl text-evergreen font-bold">Registrations <span className="text-base text-evergreen/60">({filtered.length})</span></h2>
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+          <Select value={catFilter} onValueChange={setCatFilter}>
+            <SelectTrigger className="h-9 w-[170px] bg-white border-evergreen/20" aria-label="Category" data-testid="admin-reg-category-filter"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All categories</SelectItem>
+              {cats.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="h-9 w-[130px] bg-white border-evergreen/20" aria-label="Status" data-testid="admin-reg-status-filter"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All status</SelectItem>
+              <SelectItem value="waiting">Waiting</SelectItem>
+              <SelectItem value="completed">Completed</SelectItem>
+            </SelectContent>
+          </Select>
+          <div className="relative flex-1 min-w-[180px] lg:w-64 lg:flex-none">
             <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-evergreen/40" />
             <Input
               value={search}
@@ -125,7 +152,7 @@ export default function RegistrationsTab() {
             <TableBody data-testid="admin-reg-table">
               {filtered.map((r) => (
                 <TableRow key={r.id} className="hover:bg-gold/5">
-                  <TableCell className="font-serif font-bold text-cranberry">{r.token}</TableCell>
+                  <TableCell className="font-serif font-bold text-cranberry whitespace-nowrap">{r.token}</TableCell>
                   <TableCell>{r.church_name}</TableCell>
                   <TableCell className="text-sm">{r.category_name}</TableCell>
                   <TableCell className="text-sm">{r.incharge_name}</TableCell>
@@ -139,6 +166,11 @@ export default function RegistrationsTab() {
                     {r.status === "waiting" && (
                       <Button size="icon" variant="ghost" onClick={() => setCompleting(r)} title="Mark completed" data-testid={`admin-reg-complete-btn-${r.token}`} className="text-evergreen hover:bg-evergreen/10">
                         <CheckCircle2 className="w-4 h-4" />
+                      </Button>
+                    )}
+                    {r.status === "completed" && (
+                      <Button size="icon" variant="ghost" onClick={() => onRestore(r)} title="Undo: put back on stage" aria-label={`Undo completion of ${r.token}`} data-testid={`admin-reg-restore-btn-${r.token}`}>
+                        <Undo2 className="w-4 h-4" />
                       </Button>
                     )}
                     <Button size="icon" variant="ghost" onClick={() => setEditing({ ...r })} data-testid={`admin-reg-edit-btn-${r.token}`}>
@@ -182,8 +214,9 @@ export default function RegistrationsTab() {
             </div>
             <div>
               <Label className="text-evergreen">Mobile</Label>
-              <Input value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} data-testid="admin-reg-add-mobile-input" />
+              <Input value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} data-testid="admin-reg-add-mobile-input" type="tel" />
             </div>
+            {duplicate && <p className="text-sm text-cranberry" role="alert">This church already has {duplicate.token} in this category.</p>}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>

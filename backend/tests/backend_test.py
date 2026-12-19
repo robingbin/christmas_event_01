@@ -7,6 +7,7 @@ import os
 import io
 import csv
 import time
+from concurrent.futures import ThreadPoolExecutor
 import pytest
 import requests
 
@@ -198,6 +199,10 @@ class TestRegistrationFlow:
         assert len(s["waiting"]) == 1
         assert s["waiting"][0]["token"] == "KAJ-001"
         assert s["completed"] == []
+        # Public endpoint: no contact details
+        for row in [s["now"], s["next"], *s["waiting"]]:
+            assert "mobile" not in row
+            assert "incharge_name" not in row
 
     def test_update_registration_as_registration_role(self, reg_token):
         rid = pytest.reg_ids[0]
@@ -266,7 +271,8 @@ class TestRegistrationFlow:
         r = requests.get(f"{API}/export/csv", headers=_hdr(admin_token), timeout=15)
         assert r.status_code == 200
         assert "text/csv" in r.headers.get("content-type", "")
-        rows = list(csv.reader(io.StringIO(r.text)))
+        assert r.content.startswith(b"\xef\xbb\xbf")  # Excel needs this to show Tamil
+        rows = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig"))))
         assert rows[0] == ["Token", "Church", "Category", "Incharge", "Mobile",
                            "Registration Time", "Completion Time", "Status"]
         # Should include KAS-001 (completed) and KAS-002 (waiting)
@@ -292,6 +298,52 @@ class TestRegistrationFlow:
                            headers=_hdr(admin_token), timeout=15)
         assert rr.status_code == 200
         assert rr.json()["token"] == "KAS-001"
+
+    # These stay in this class so they never run beside tests that share the queue.
+    def test_queue_helpers(self, admin_token, reg_token, judge_token, categories):
+        requests.post(f"{API}/reset-event", headers=_hdr(admin_token), timeout=20)
+        kas = next(c for c in categories if c["prefix"] == "KAS")
+
+        def register(i):
+            return requests.post(f"{API}/registrations", headers=_hdr(reg_token), timeout=30,
+                                 json={"church_name": f"TEST_P{i}", "category_id": kas["id"],
+                                       "incharge_name": "X", "mobile": "1"})
+
+        # Many desks at the same moment: every token and position is different
+        with ThreadPoolExecutor(12) as pool:
+            made = list(pool.map(register, range(12)))
+        assert [r.status_code for r in made] == [200] * 12
+        assert len({r.json()["token"] for r in made}) == 12
+        assert sorted(r.json()["queue_position"] for r in made) == list(range(12))
+
+        def state():
+            return requests.get(f"{API}/public/state", timeout=15).json()
+
+        def act(reg_id, action, token=judge_token):
+            return requests.post(f"{API}/registrations/{reg_id}/{action}", headers=_hdr(token), timeout=15).status_code
+
+        s = state()
+        first, second = s["now"]["id"], s["next"]["id"]
+
+        # Not here: the next one is called, the first one follows
+        assert act(first, "defer", reg_token) == 403
+        assert act(second, "defer") == 409
+        assert act(first, "defer") == 200
+        s = state()
+        assert (s["now"]["id"], s["next"]["id"]) == (second, first)
+
+        # Undo a completion: back on stage, nobody lost
+        assert act(second, "restore") == 400
+        assert act(second, "complete") == 200
+        assert state()["now"]["id"] == first
+        assert act(second, "restore", reg_token) == 403
+        assert act(second, "restore") == 200
+        s = state()
+        assert (s["now"]["id"], s["next"]["id"], s["completed"]) == (second, first, [])
+        positions = [s["now"], s["next"], *s["waiting"]]
+        assert [p["queue_position"] for p in positions] == list(range(12))
+
+        requests.post(f"{API}/reset-event", headers=_hdr(admin_token), timeout=20)
 
     def test_delete_category_in_use(self, admin_token, categories):
         # Create a registration then try to delete the category (must be same class/worker
@@ -331,6 +383,19 @@ class TestSettings:
         # Restore
         requests.patch(f"{API}/settings", json={"event_title": original["event_title"]},
                        headers=_hdr(admin_token), timeout=15)
+
+    def test_announcement(self, admin_token):
+        def save(text):
+            return requests.patch(f"{API}/settings", json={"announcement": text},
+                                  headers=_hdr(admin_token), timeout=15).status_code
+        before = requests.get(f"{API}/settings", timeout=15).json().get("announcement", "")
+        assert save("உணவு இடைவேளை") == 200
+        s = requests.get(f"{API}/public/state", timeout=15).json()
+        assert s["settings"]["announcement"] == "உணவு இடைவேளை"
+        assert save("x" * 201) == 422
+        assert save("") == 200
+        assert requests.get(f"{API}/settings", timeout=15).json()["announcement"] == ""
+        save(before)
 
     def test_update_settings_non_admin_forbidden(self, reg_token):
         r = requests.patch(f"{API}/settings", json={"event_title": "hack"},

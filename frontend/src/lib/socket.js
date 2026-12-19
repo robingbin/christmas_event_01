@@ -1,6 +1,7 @@
 import { io } from "socket.io-client";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+// undefined = same address as the page
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || undefined;
 
 let socket = null;
 

@@ -1,19 +1,19 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import api, { apiErrorMessage } from "@/lib/api";
-import { getSocket } from "@/lib/socket";
+import { useLive } from "@/lib/useLive";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Crown, ChevronRight } from "lucide-react";
+import { GripVertical, Crown, ChevronRight, ChevronsUp, Undo2 } from "lucide-react";
 
-function SortableRow({ id, position, item, disabled }) {
+function SortableRow({ id, position, item, disabled, action, done = false }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled });
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
-  const label = position === 0 ? "NOW" : position === 1 ? "NEXT" : `#${position + 1}`;
-  const badgeColor = position === 0 ? "bg-gold text-evergreenDark" : position === 1 ? "bg-cranberry text-cream" : "bg-evergreen/10 text-evergreen";
+  const label = done ? `#${position + 1}` : position === 0 ? "NOW" : position === 1 ? "NEXT" : `#${position + 1}`;
+  const badgeColor = done ? "bg-evergreen/10 text-evergreen" : position === 0 ? "bg-gold text-evergreenDark" : position === 1 ? "bg-cranberry text-cream" : "bg-evergreen/10 text-evergreen";
   return (
     <div
       ref={setNodeRef}
@@ -24,7 +24,7 @@ function SortableRow({ id, position, item, disabled }) {
       <button
         {...attributes}
         {...listeners}
-        className="cursor-grab active:cursor-grabbing text-evergreen/40 hover:text-evergreen p-1"
+        className="cursor-grab active:cursor-grabbing touch-none text-evergreen/40 hover:text-evergreen p-1"
         disabled={disabled}
         aria-label="Drag"
       >
@@ -36,6 +36,7 @@ function SortableRow({ id, position, item, disabled }) {
         <div className="font-medium text-evergreen truncate">{item.church_name}</div>
         <div className="text-xs text-evergreen/60">{item.category_name}</div>
       </div>
+      {action}
     </div>
   );
 }
@@ -56,13 +57,36 @@ export default function QueueTab() {
     } catch (e) { console.error(e); }
   };
 
-  useEffect(() => {
-    load();
-    const sock = getSocket();
-    const h = () => load();
-    sock.on("update", h);
-    return () => sock.off("update", h);
-  }, []);
+  useLive(load);
+
+  // Puts someone straight after the team on stage
+  const makeNext = async (r) => {
+    const rest = waiting.filter((x) => x.id !== r.id);
+    const reordered = [rest[0], r, ...rest.slice(1)];
+    setWaiting(reordered);
+    setSaving(true);
+    try {
+      await api.post("/registrations/reorder/waiting", { ids: reordered.map((x) => x.id) });
+      toast.success(`${r.token} is next`);
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+      load();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const restore = async (r) => {
+    setSaving(true);
+    try {
+      await api.post(`/registrations/${r.id}/restore`);
+      toast.success(`${r.token} is back on stage`);
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const onDragEnd = async (type, e) => {
     const { active, over } = e;
@@ -101,7 +125,18 @@ export default function QueueTab() {
             <SortableContext items={waiting.map((x) => x.id)} strategy={verticalListSortingStrategy}>
               <div className="space-y-2" data-testid="queue-waiting-list">
                 {waiting.map((r, idx) => (
-                  <SortableRow key={r.id} id={r.id} position={idx} item={r} disabled={saving} />
+                  <SortableRow
+                    key={r.id}
+                    id={r.id}
+                    position={idx}
+                    item={r}
+                    disabled={saving}
+                    action={idx > 1 && (
+                      <Button size="sm" variant="ghost" disabled={saving} onClick={() => makeNext(r)} className="text-evergreen hover:bg-evergreen/10" data-testid={`queue-next-btn-${r.token}`}>
+                        <ChevronsUp className="w-4 h-4 mr-1" /> Make next
+                      </Button>
+                    )}
+                  />
                 ))}
               </div>
             </SortableContext>
@@ -123,7 +158,19 @@ export default function QueueTab() {
             <SortableContext items={completed.map((x) => x.id)} strategy={verticalListSortingStrategy}>
               <div className="space-y-2" data-testid="queue-completed-list">
                 {completed.map((r, idx) => (
-                  <SortableRow key={r.id} id={r.id} position={idx + 100} item={r} disabled={saving} />
+                  <SortableRow
+                    key={r.id}
+                    id={r.id}
+                    position={idx}
+                    done
+                    item={r}
+                    disabled={saving}
+                    action={
+                      <Button size="sm" variant="ghost" disabled={saving} onClick={() => restore(r)} className="text-cranberry hover:bg-cranberry/10" data-testid={`queue-restore-btn-${r.token}`}>
+                        <Undo2 className="w-4 h-4 mr-1" /> Undo
+                      </Button>
+                    }
+                  />
                 ))}
               </div>
             </SortableContext>

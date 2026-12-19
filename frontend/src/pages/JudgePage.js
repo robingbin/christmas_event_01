@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import api, { apiErrorMessage } from "@/lib/api";
-import { getSocket } from "@/lib/socket";
+import { useLive } from "@/lib/useLive";
 import TopBar from "@/components/TopBar";
 import SnowLayer from "@/components/SnowLayer";
 import { Card } from "@/components/ui/card";
@@ -8,11 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { toast } from "sonner";
-import { CheckCircle2, Music, ChevronRight, Gift, Bell } from "lucide-react";
+import { CheckCircle2, Music, ChevronRight, Gift, Bell, UserX, Undo2 } from "lucide-react";
 
 export default function JudgePage() {
   const [state, setState] = useState({ now: null, next: null, completed: [] });
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState(null); // { type, reg }
   const [processing, setProcessing] = useState(false);
 
   const load = async () => {
@@ -22,24 +22,46 @@ export default function JudgePage() {
     } catch (e) { console.error(e); }
   };
 
-  useEffect(() => {
-    load();
-    const sock = getSocket();
-    const h = () => load();
-    sock.on("update", h);
-    return () => sock.off("update", h);
-  }, []);
+  useLive(load);
 
-  const onComplete = async () => {
-    if (!state.now) return;
+  const lastCompleted = state.completed[state.completed.length - 1] || null;
+
+  const ACTIONS = {
+    complete: {
+      path: "complete",
+      title: (t) => `Mark ${t} as completed?`,
+      text: "The next participant will automatically move to \"Now Performing\".",
+      done: (t) => `${t} marked completed`,
+    },
+    defer: {
+      path: "defer",
+      title: (t) => `${t} is not here?`,
+      text: "The next participant is called now, and this one comes straight after them.",
+      done: (t) => `${t} moved to next`,
+    },
+    undo: {
+      path: "restore",
+      title: (t) => `Undo ${t}?`,
+      text: "This participant goes back to \"Now Performing\". Everyone else moves down one place.",
+      done: (t) => `${t} is back on stage`,
+    },
+  };
+
+  // The participant is fixed when the dialog opens, so a live update cannot change who is affected
+  const ask = (type, reg) => setConfirming({ type, reg });
+
+  const onConfirm = async (e) => {
+    e.preventDefault(); // keep the dialog open until the server answers
+    const { type, reg } = confirming;
     setProcessing(true);
     try {
-      await api.post(`/registrations/${state.now.id}/complete`);
-      toast.success(`${state.now.token} marked completed`);
-      setConfirming(false);
-    } catch (e) {
-      toast.error(apiErrorMessage(e));
+      await api.post(`/registrations/${reg.id}/${ACTIONS[type].path}`);
+      toast.success(ACTIONS[type].done(reg.token));
+    } catch (err) {
+      toast.error(apiErrorMessage(err));
     } finally {
+      await load();
+      setConfirming(null);
       setProcessing(false);
     }
   };
@@ -93,7 +115,7 @@ export default function JudgePage() {
 
             {/* Complete button */}
             <Button
-              onClick={() => setConfirming(true)}
+              onClick={() => ask("complete", state.now)}
               disabled={!state.now || processing}
               data-testid="judge-mark-completed-btn"
               className="w-full h-24 md:h-28 text-2xl md:text-3xl font-serif bg-cranberry hover:bg-cranberryDark text-cream rounded-2xl shadow-xl border-2 border-gold/60 hover:border-gold transition-all disabled:opacity-40"
@@ -101,6 +123,27 @@ export default function JudgePage() {
               <CheckCircle2 className="w-8 h-8 md:w-10 md:h-10 mr-3" />
               Mark Completed
             </Button>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Button
+                variant="outline"
+                onClick={() => ask("defer", state.now)}
+                disabled={!state.now || !state.next || processing}
+                data-testid="judge-defer-btn"
+                className="h-16 text-lg bg-white border-2 border-evergreen/30 text-evergreen hover:bg-evergreen/5 rounded-2xl"
+              >
+                <UserX className="w-6 h-6 mr-2" /> Not here – call next
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => ask("undo", lastCompleted)}
+                disabled={!lastCompleted || processing}
+                data-testid="judge-undo-btn"
+                className="h-16 text-lg bg-white border-2 border-cranberry/30 text-cranberry hover:bg-cranberry/5 rounded-2xl"
+              >
+                <Undo2 className="w-6 h-6 mr-2" /> Undo {lastCompleted?.token || "last"}
+              </Button>
+            </div>
 
             {/* Completed list — token + category only */}
             <Card className="p-6 md:p-8 bg-gradient-to-br from-white via-cream to-gold/5 border-2 border-gold/30 shadow-md relative overflow-hidden">
@@ -138,17 +181,17 @@ export default function JudgePage() {
         </main>
       </div>
 
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+      <AlertDialog open={!!confirming} onOpenChange={(o) => !o && !processing && setConfirming(null)}>
         <AlertDialogContent className="bg-cream">
           <AlertDialogHeader>
-            <AlertDialogTitle>Mark {state.now?.token} as completed?</AlertDialogTitle>
+            <AlertDialogTitle>{confirming && ACTIONS[confirming.type].title(confirming.reg.token)}</AlertDialogTitle>
             <AlertDialogDescription>
-              The next participant will automatically move to &quot;Now Performing&quot;.
+              {confirming && ACTIONS[confirming.type].text}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={onComplete} disabled={processing} className="bg-evergreen text-cream hover:bg-evergreenDark" data-testid="judge-confirm-complete-btn">
+            <AlertDialogCancel disabled={processing}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={onConfirm} disabled={processing} className="bg-evergreen text-cream hover:bg-evergreenDark" data-testid="judge-confirm-complete-btn">
               {processing ? "Processing…" : "Confirm"}
             </AlertDialogAction>
           </AlertDialogFooter>

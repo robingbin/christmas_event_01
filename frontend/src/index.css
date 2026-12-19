@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800;900&family=Great+Vibes&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -120,15 +120,10 @@ code {
     to { opacity: 1; transform: translateY(0); }
 }
 
-/* Hide Emergent badge on public display route */
-body.public-display #emergent-badge {
-    display: none !important;
-}
-
 /* Festive Christmas backdrop for public display - uses attached image */
 .festive-bg {
     background-color: #0B2E1A;
-    background-image: url('https://customer-assets.emergentagent.com/job_church-event-live/artifacts/sggia2kc_ChatGPT%20Image%20Jul%204%2C%202026%2C%2005_10_40%20PM.png');
+    background-image: url('./assets/festive-bg.png');
     background-size: cover;
     background-position: center center;
     background-repeat: no-repeat;

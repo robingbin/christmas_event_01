@@ -6,6 +6,7 @@ load_dotenv(ROOT_DIR / '.env')
 
 import os
 import io
+import asyncio
 import csv
 import uuid
 import logging
@@ -48,6 +49,10 @@ async def connect(sid, environ):
 async def disconnect(sid):
     logger.info(f"Socket disconnected: {sid}")
 
+# Tokens and queue positions are read and then written, so only one change may run at a time.
+# This works because the app runs as a single process.
+queue_lock = asyncio.Lock()
+
 # ============= Password / JWT helpers =============
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
@@ -78,7 +83,7 @@ async def get_current_user(request: Request) -> dict:
         raise HTTPException(status_code=401, detail="Token expired")
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid token")
-    user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0, "password_hash": 0})
+    user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0, "password_hash": 0, "env_password_hash": 0})
     if not user or not user.get("active", True):
         raise HTTPException(status_code=401, detail="User not found or disabled")
     return user
@@ -136,6 +141,7 @@ class SettingsUpdate(BaseModel):
     event_title: Optional[str] = None
     logo_url: Optional[str] = None
     banner_url: Optional[str] = None
+    announcement: Optional[str] = Field(default=None, max_length=200)
 
 # ============= FastAPI app =============
 _fastapi = FastAPI()
@@ -185,14 +191,18 @@ async def on_startup():
                 "id": str(uuid.uuid4()),
                 "username": uname,
                 "password_hash": hash_password(pwd),
+                "env_password_hash": hash_password(pwd),
                 "role": role,
                 "active": True,
                 "created_at": datetime.now(timezone.utc).isoformat(),
             })
-        elif not verify_password(pwd, existing["password_hash"]):
+        elif not verify_password(pwd, existing.get("env_password_hash", "")):
+            # Apply the .env password only when it is new, so a password changed
+            # in the admin screen is not undone by a restart.
+            hashed = hash_password(pwd)
             await db.users.update_one(
                 {"username": uname},
-                {"$set": {"password_hash": hash_password(pwd)}}
+                {"$set": {"password_hash": hashed, "env_password_hash": hashed}}
             )
 
     # Seed categories
@@ -242,7 +252,7 @@ async def me(user: dict = Depends(get_current_user)):
 # ============= User Management (admin) =============
 @api.get("/users")
 async def list_users(_: dict = Depends(require_role("admin"))):
-    users = await db.users.find({}, {"_id": 0, "password_hash": 0}).to_list(1000)
+    users = await db.users.find({}, {"_id": 0, "password_hash": 0, "env_password_hash": 0}).to_list(1000)
     return users
 
 @api.post("/users")
@@ -382,23 +392,23 @@ async def create_registration(body: RegistrationCreate, _: dict = Depends(requir
         raise HTTPException(status_code=400, detail="Invalid category")
     if not cat.get("active", True):
         raise HTTPException(status_code=400, detail="Category is disabled")
-    token = await next_token(cat["prefix"])
-    doc = {
-        "id": str(uuid.uuid4()),
-        "token": token,
-        "church_name": body.church_name,
-        "category_id": body.category_id,
-        "category_name": cat["name"],
-        "category_prefix": cat["prefix"],
-        "incharge_name": body.incharge_name,
-        "mobile": body.mobile,
-        "status": "waiting",
-        "queue_position": await _next_queue_position(),
-        "completed_position": None,
-        "registered_at": datetime.now(timezone.utc).isoformat(),
-        "completed_at": None,
-    }
-    await db.registrations.insert_one(doc)
+    async with queue_lock:
+        doc = {
+            "id": str(uuid.uuid4()),
+            "token": await next_token(cat["prefix"]),
+            "church_name": body.church_name,
+            "category_id": body.category_id,
+            "category_name": cat["name"],
+            "category_prefix": cat["prefix"],
+            "incharge_name": body.incharge_name,
+            "mobile": body.mobile,
+            "status": "waiting",
+            "queue_position": await _next_queue_position(),
+            "completed_position": None,
+            "registered_at": datetime.now(timezone.utc).isoformat(),
+            "completed_at": None,
+        }
+        await db.registrations.insert_one(doc)
     await broadcast_update("registration")
     doc.pop("_id", None)
     return doc
@@ -422,15 +432,16 @@ async def update_registration(reg_id: str, body: RegistrationUpdate, _: dict = D
 
 @api.delete("/registrations/{reg_id}")
 async def delete_registration(reg_id: str, _: dict = Depends(require_role("admin", "registration"))):
-    reg = await db.registrations.find_one({"id": reg_id})
-    if not reg:
-        raise HTTPException(status_code=404, detail="Registration not found")
-    await db.registrations.delete_one({"id": reg_id})
-    # Compact positions in same list (waiting or completed)
-    if reg["status"] == "waiting":
-        await _compact_waiting()
-    else:
-        await _compact_completed()
+    async with queue_lock:
+        reg = await db.registrations.find_one({"id": reg_id})
+        if not reg:
+            raise HTTPException(status_code=404, detail="Registration not found")
+        await db.registrations.delete_one({"id": reg_id})
+        # Compact positions in same list (waiting or completed)
+        if reg["status"] == "waiting":
+            await _compact_waiting()
+        else:
+            await _compact_completed()
     await broadcast_update("registration")
     return {"ok": True}
 
@@ -450,22 +461,62 @@ async def _compact_completed():
 
 @api.post("/registrations/{reg_id}/complete")
 async def mark_completed(reg_id: str, _: dict = Depends(require_role("admin", "judge"))):
-    reg = await db.registrations.find_one({"id": reg_id})
-    if not reg:
-        raise HTTPException(status_code=404, detail="Registration not found")
-    if reg["status"] == "completed":
-        raise HTTPException(status_code=400, detail="Already completed")
-    completed_pos = await _next_completed_position()
-    await db.registrations.update_one(
-        {"id": reg_id},
-        {"$set": {
-            "status": "completed",
-            "queue_position": None,
-            "completed_position": completed_pos,
-            "completed_at": datetime.now(timezone.utc).isoformat(),
-        }}
-    )
-    await _compact_waiting()
+    async with queue_lock:
+        reg = await db.registrations.find_one({"id": reg_id})
+        if not reg:
+            raise HTTPException(status_code=404, detail="Registration not found")
+        if reg["status"] == "completed":
+            raise HTTPException(status_code=400, detail="Already completed")
+        completed_pos = await _next_completed_position()
+        await db.registrations.update_one(
+            {"id": reg_id},
+            {"$set": {
+                "status": "completed",
+                "queue_position": None,
+                "completed_position": completed_pos,
+                "completed_at": datetime.now(timezone.utc).isoformat(),
+            }}
+        )
+        await _compact_waiting()
+    await broadcast_update("registration")
+    return {"ok": True}
+
+@api.post("/registrations/{reg_id}/restore")
+async def restore_registration(reg_id: str, _: dict = Depends(require_role("admin", "judge"))):
+    """Undo a completion: the participant goes back to the front of the queue."""
+    async with queue_lock:
+        reg = await db.registrations.find_one({"id": reg_id})
+        if not reg:
+            raise HTTPException(status_code=404, detail="Registration not found")
+        if reg["status"] != "completed":
+            raise HTTPException(status_code=400, detail="Not completed yet")
+        await db.registrations.update_one(
+            {"id": reg_id},
+            {"$set": {
+                "status": "waiting",
+                "queue_position": -1,  # ahead of everyone; compacting turns it into 0
+                "completed_position": None,
+                "completed_at": None,
+            }}
+        )
+        await _compact_waiting()
+        await _compact_completed()
+    await broadcast_update("registration")
+    return {"ok": True}
+
+@api.post("/registrations/{reg_id}/defer")
+async def defer_registration(reg_id: str, _: dict = Depends(require_role("admin", "judge"))):
+    """Current participant is not here: call the next one and try this one again after them."""
+    async with queue_lock:
+        first = await db.registrations.find(
+            {"status": "waiting"}, {"_id": 0, "id": 1}
+        ).sort("queue_position", 1).limit(2).to_list(2)
+        if not first or first[0]["id"] != reg_id:
+            raise HTTPException(status_code=409, detail="This participant is no longer on stage")
+        if len(first) < 2:
+            raise HTTPException(status_code=400, detail="Nobody else is waiting")
+        await db.registrations.update_one({"id": first[1]["id"]}, {"$set": {"queue_position": 0}})
+        await db.registrations.update_one({"id": reg_id}, {"$set": {"queue_position": 1}})
     await broadcast_update("registration")
     return {"ok": True}
 
@@ -479,21 +530,25 @@ async def complete_current(_: dict = Depends(require_role("admin", "judge"))):
 
 @api.post("/registrations/reorder/waiting")
 async def reorder_waiting(body: ReorderRequest, _: dict = Depends(require_role("admin"))):
-    for i, rid in enumerate(body.ids):
-        await db.registrations.update_one(
-            {"id": rid, "status": "waiting"},
-            {"$set": {"queue_position": i}}
-        )
+    async with queue_lock:
+        for i, rid in enumerate(body.ids):
+            await db.registrations.update_one(
+                {"id": rid, "status": "waiting"},
+                {"$set": {"queue_position": i}}
+            )
+        await _compact_waiting()  # someone may have been added or completed meanwhile
     await broadcast_update("registration")
     return {"ok": True}
 
 @api.post("/registrations/reorder/completed")
 async def reorder_completed(body: ReorderRequest, _: dict = Depends(require_role("admin"))):
-    for i, rid in enumerate(body.ids):
-        await db.registrations.update_one(
-            {"id": rid, "status": "completed"},
-            {"$set": {"completed_position": i}}
-        )
+    async with queue_lock:
+        for i, rid in enumerate(body.ids):
+            await db.registrations.update_one(
+                {"id": rid, "status": "completed"},
+                {"$set": {"completed_position": i}}
+            )
+        await _compact_completed()
     await broadcast_update("registration")
     return {"ok": True}
 
@@ -518,15 +573,28 @@ async def update_settings(body: SettingsUpdate, _: dict = Depends(require_role("
 
 
 # ============= Public State =============
+# This endpoint needs no login, so list only what the display and judge pages show.
+# Never add incharge_name or mobile here.
+PUBLIC_REGISTRATION_FIELDS = {
+    "_id": 0,
+    "id": 1,
+    "token": 1,
+    "church_name": 1,
+    "category_name": 1,
+    "status": 1,
+    "queue_position": 1,
+    "completed_position": 1,
+}
+
 @api.get("/public/state")
 async def public_state():
     """Everything needed for the public display in one call."""
     settings = await db.settings.find_one({"id": "main"}, {"_id": 0}) or {}
     waiting = await db.registrations.find(
-        {"status": "waiting"}, {"_id": 0}
+        {"status": "waiting"}, PUBLIC_REGISTRATION_FIELDS
     ).sort("queue_position", 1).to_list(10000)
     completed = await db.registrations.find(
-        {"status": "completed"}, {"_id": 0}
+        {"status": "completed"}, PUBLIC_REGISTRATION_FIELDS
     ).sort("completed_position", 1).to_list(10000)
     return {
         "settings": settings,
@@ -542,6 +610,7 @@ async def public_state():
 async def export_csv(_: dict = Depends(require_role("admin"))):
     regs = await db.registrations.find({}, {"_id": 0}).sort("registered_at", 1).to_list(10000)
     buf = io.StringIO()
+    buf.write("\ufeff")  # lets Excel show Tamil correctly
     writer = csv.writer(buf)
     writer.writerow([
         "Token", "Church", "Category", "Incharge", "Mobile",
@@ -569,7 +638,8 @@ async def export_csv(_: dict = Depends(require_role("admin"))):
 # ============= Reset Event =============
 @api.post("/reset-event")
 async def reset_event(_: dict = Depends(require_role("admin"))):
-    await db.registrations.delete_many({})
+    async with queue_lock:
+        await db.registrations.delete_many({})
     await broadcast_update("reset")
     return {"ok": True}
 

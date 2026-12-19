@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import api, { apiErrorMessage } from "@/lib/api";
-import { getSocket } from "@/lib/socket";
+import { useLive } from "@/lib/useLive";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,17 +22,13 @@ export default function CategoriesTab() {
   const [form, setForm] = useState(empty);
 
   const load = async () => {
-    const { data } = await api.get("/categories");
-    setCats(data);
+    try {
+      const { data } = await api.get("/categories");
+      setCats(data);
+    } catch (e) { console.error(e); }
   };
 
-  useEffect(() => {
-    load();
-    const sock = getSocket();
-    const h = () => load();
-    sock.on("update", h);
-    return () => sock.off("update", h);
-  }, []);
+  useLive(load);
 
   const onAdd = async () => {
     try {

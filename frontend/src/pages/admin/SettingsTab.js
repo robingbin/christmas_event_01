@@ -11,6 +11,7 @@ import { Save, Download, RotateCcw, Image as ImageIcon } from "lucide-react";
 
 export default function SettingsTab({ onReset }) {
   const [settings, setSettings] = useState({ event_title: "", logo_url: "", banner_url: "" });
+  const [announcement, setAnnouncement] = useState("");
   const [saving, setSaving] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -21,6 +22,7 @@ export default function SettingsTab({ onReset }) {
       logo_url: data.logo_url || "",
       banner_url: data.banner_url || "",
     });
+    setAnnouncement(data.announcement || "");
   };
   useEffect(() => { load(); }, []);
 
@@ -31,6 +33,14 @@ export default function SettingsTab({ onReset }) {
       toast.success("Settings updated");
     } catch (e) { toast.error(apiErrorMessage(e)); }
     finally { setSaving(false); }
+  };
+
+  const saveAnnouncement = async (text) => {
+    try {
+      await api.patch("/settings", { announcement: text.trim() });
+      setAnnouncement(text.trim());
+      toast.success(text.trim() ? "Announcement is on the display" : "Announcement removed");
+    } catch (e) { toast.error(apiErrorMessage(e)); }
   };
 
   const onExport = async () => {
@@ -64,12 +74,31 @@ export default function SettingsTab({ onReset }) {
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
+      {/* Announcement */}
+      <Card className="p-6 bg-white border-gold/20 shadow-md lg:col-span-2">
+        <h2 className="font-serif text-2xl text-evergreen font-bold mb-1">Announcement</h2>
+        <p className="text-sm text-evergreen/60 mb-4">Shows a message on the public display straight away, for example a lunch break.</p>
+        <form className="flex flex-col sm:flex-row gap-2" onSubmit={(e) => { e.preventDefault(); saveAnnouncement(announcement); }}>
+          <Input
+            value={announcement}
+            onChange={(e) => setAnnouncement(e.target.value)}
+            maxLength={200}
+            aria-label="Announcement"
+            placeholder="e.g., மதிய உணவு இடைவேளை – 2:00 மணிக்கு தொடரும்"
+            className="bg-white border-evergreen/20"
+            data-testid="settings-announcement-input"
+          />
+          <Button type="submit" disabled={!announcement.trim()} className="bg-evergreen hover:bg-evergreenDark text-cream" data-testid="settings-announcement-show-btn">Show</Button>
+          <Button type="button" variant="outline" onClick={() => saveAnnouncement("")} data-testid="settings-announcement-clear-btn">Remove</Button>
+        </form>
+      </Card>
+
       {/* Event title & branding */}
       <Card className="p-6 bg-white border-gold/20 shadow-md">
         <h2 className="font-serif text-2xl text-evergreen font-bold mb-4">Event Branding</h2>
         <div className="space-y-4">
           <div>
-            <Label className="text-evergreen">Event Title (shown on Public Display)</Label>
+            <Label className="text-evergreen">Event Title (first line large, other lines smaller in red)</Label>
             <Textarea
               value={settings.event_title}
               onChange={(e) => setSettings({ ...settings, event_title: e.target.value })}
@@ -80,7 +109,7 @@ export default function SettingsTab({ onReset }) {
             />
           </div>
           <div>
-            <Label className="text-evergreen">Church Logo URL</Label>
+            <Label className="text-evergreen">Church Logo URL (shown beside the title)</Label>
             <Input value={settings.logo_url} onChange={(e) => setSettings({ ...settings, logo_url: e.target.value })} placeholder="https://…" data-testid="settings-logo-input" />
             {settings.logo_url && (
               <div className="mt-2 flex items-center gap-2 text-xs text-evergreen/60">
@@ -90,7 +119,7 @@ export default function SettingsTab({ onReset }) {
             )}
           </div>
           <div>
-            <Label className="text-evergreen">Banner URL</Label>
+            <Label className="text-evergreen">Background Image URL (replaces the Christmas background)</Label>
             <Input value={settings.banner_url} onChange={(e) => setSettings({ ...settings, banner_url: e.target.value })} placeholder="https://…" data-testid="settings-banner-input" />
           </div>
           <Button onClick={onSave} disabled={saving} className="w-full bg-evergreen hover:bg-evergreenDark text-cream" data-testid="settings-save-btn">

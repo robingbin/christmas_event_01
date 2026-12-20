@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import api, { apiErrorMessage, API_BASE } from "@/lib/api";
+import api, { getToken, apiErrorMessage, API_BASE } from "@/lib/api";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -45,7 +45,7 @@ export default function SettingsTab({ onReset }) {
 
   const onExport = async () => {
     try {
-      const token = localStorage.getItem("ccms_token");
+      const token = getToken("admin");
       const res = await fetch(`${API_BASE}/export/csv`, {
         headers: { Authorization: `Bearer ${token}` },
       });

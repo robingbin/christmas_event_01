@@ -1,17 +1,18 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "@/contexts/AuthContext";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import SnowLayer from "@/components/SnowLayer";
-import { apiErrorMessage } from "@/lib/api";
+import api, { apiErrorMessage, setToken, PANELS } from "@/lib/api";
 import { TreePine, Lock, User } from "lucide-react";
 import { toast } from "sonner";
 
-export default function LoginPage() {
-  const { login } = useAuth();
+const TITLES = { admin: "Admin Login", registration: "Registration Login", judge: "Judge Login" };
+
+/** With a role: the login form of that panel. Without: sends each person to their own panel. */
+export default function LoginPage({ role, onLogin }) {
   const nav = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -21,12 +22,18 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      const u = await login(username.trim(), password);
-      toast.success(`Welcome, ${u.username}`);
-      if (u.role === "admin") nav("/admin");
-      else if (u.role === "registration") nav("/register-panel");
-      else if (u.role === "judge") nav("/judge");
-      else nav("/");
+      const { data } = await api.post("/auth/login", { username: username.trim(), password });
+      if (role && data.user.role !== role && data.user.role !== "admin") {
+        toast.error("This account can't open this page");
+        return;
+      }
+      toast.success(`Welcome, ${data.user.username}`);
+      if (role) {
+        onLogin(data);
+      } else {
+        setToken(data.user.role, data.token);
+        nav(PANELS[data.user.role]);
+      }
     } catch (err) {
       toast.error(apiErrorMessage(err));
     } finally {
@@ -42,7 +49,7 @@ export default function LoginPage() {
           <div className="w-16 h-16 rounded-full bg-evergreen flex items-center justify-center mb-3 border-2 border-gold">
             <TreePine className="w-9 h-9 text-gold" />
           </div>
-          <h1 className="font-serif text-3xl text-evergreen font-bold">Sign In</h1>
+          <h1 className="font-serif text-3xl text-evergreen font-bold">{TITLES[role] || "Sign In"}</h1>
           <p className="text-sm text-evergreen/60 mt-1">Christmas Competition Portal</p>
         </div>
         <form onSubmit={onSubmit} className="space-y-5">
@@ -55,7 +62,7 @@ export default function LoginPage() {
                 data-testid="login-username-input"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="admin"
+                placeholder={role || "Username"}
                 className="pl-10 bg-white border-evergreen/20 focus:border-gold focus:ring-gold h-11"
                 required
               />

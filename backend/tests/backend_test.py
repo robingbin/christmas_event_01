@@ -222,6 +222,11 @@ class TestRegistrationFlow:
                            headers=_hdr(judge_token), timeout=15)
         assert r.status_code == 403
 
+    def test_judge_cannot_read_contact_details(self, judge_token):
+        for path in ("registrations", "stats", "users", "export/csv"):
+            r = requests.get(f"{API}/{path}", headers=_hdr(judge_token), timeout=15)
+            assert r.status_code == 403, path
+
     def test_mark_completed_by_judge(self, judge_token):
         rid = pytest.reg_ids[0]  # KAS-001 (position 0)
         r = requests.post(f"{API}/registrations/{rid}/complete",

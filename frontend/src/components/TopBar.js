@@ -1,23 +1,14 @@
 import { useAuth } from "@/contexts/AuthContext";
-import { useNavigate, Link, NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
+import { PANELS } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import LiveBadge from "@/components/LiveBadge";
 import { LogOut, TreePine, Monitor } from "lucide-react";
 
-const PANELS = [
-  { to: "/admin", label: "Admin" },
-  { to: "/register-panel", label: "Registration" },
-  { to: "/judge", label: "Judge" },
-];
+const PANEL_LABELS = { admin: "Admin", registration: "Registration", judge: "Judge" };
 
 export default function TopBar({ title, subtitle, showDisplayLink = true }) {
   const { user, logout } = useAuth();
-  const nav = useNavigate();
-
-  const onLogout = () => {
-    logout();
-    nav("/login");
-  };
 
   return (
     <header className="christmas-lights bg-white/80 backdrop-blur-md border-b border-evergreen/10 sticky top-0 z-40">
@@ -47,7 +38,7 @@ export default function TopBar({ title, subtitle, showDisplayLink = true }) {
           <Button
             variant="ghost"
             size="sm"
-            onClick={onLogout}
+            onClick={logout}
             data-testid="topbar-logout-btn"
             className="text-cranberry hover:bg-cranberry/10"
           >
@@ -57,14 +48,14 @@ export default function TopBar({ title, subtitle, showDisplayLink = true }) {
       </div>
       {user?.role === "admin" && (
         <nav className="max-w-7xl mx-auto px-4 md:px-6 pb-2 flex gap-2" aria-label="Panels" data-testid="panel-nav">
-          {PANELS.map((p) => (
+          {Object.entries(PANELS).map(([role, path]) => (
             <NavLink
-              key={p.to}
-              to={p.to}
-              data-testid={`panel-nav${p.to.replace("/", "-")}`}
+              key={role}
+              to={path}
+              data-testid={`panel-nav-${role}`}
               className={({ isActive }) => `flex-1 sm:flex-none text-center rounded-full px-4 py-1.5 text-sm font-medium border ${isActive ? "bg-evergreen text-cream border-evergreen" : "bg-white text-evergreen border-evergreen/20 hover:bg-evergreen/5"}`}
             >
-              {p.label}
+              {PANEL_LABELS[role]}
             </NavLink>
           ))}
         </nav>

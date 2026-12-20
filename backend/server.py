@@ -381,7 +381,7 @@ async def _next_completed_position() -> int:
     return (last[0]["completed_position"] + 1) if last else 0
 
 @api.get("/registrations")
-async def list_registrations(_: dict = Depends(get_current_user)):
+async def list_registrations(_: dict = Depends(require_role("admin", "registration"))):
     regs = await db.registrations.find({}, {"_id": 0}).sort("registered_at", 1).to_list(10000)
     return regs
 
@@ -646,7 +646,7 @@ async def reset_event(_: dict = Depends(require_role("admin"))):
 
 # ============= Stats =============
 @api.get("/stats")
-async def stats(_: dict = Depends(get_current_user)):
+async def stats(_: dict = Depends(require_role("admin"))):
     total = await db.registrations.count_documents({})
     waiting = await db.registrations.count_documents({"status": "waiting"})
     completed = await db.registrations.count_documents({"status": "completed"})

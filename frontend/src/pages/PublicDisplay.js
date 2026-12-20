@@ -4,6 +4,7 @@ import { useLive } from "@/lib/useLive";
 import { unlockSound, playChime } from "@/lib/chime";
 import LiveBadge from "@/components/LiveBadge";
 import SnowLayer from "@/components/SnowLayer";
+import { SantaSleigh, SleighRide, StringLights } from "@/components/ChristmasFun";
 import { Users, Hourglass, CheckCircle2, Clock, Star, PartyPopper, Sparkles, Megaphone, Volume2, VolumeX, Maximize } from "lucide-react";
 
 /* ================= Palette ================= */
@@ -41,7 +42,7 @@ function TitleBanner({ title, logo }) {
   return (
     <div className="flex justify-center px-4 tv:px-0">
       <div
-        className="title-banner rounded-[30px] px-6 md:px-12 py-4 md:py-6 tv:py-[1.1vh] tv:px-[max(13vw,225px)] text-center max-w-5xl tv:max-w-none tv:w-full flex items-center justify-center gap-4 md:gap-8"
+        className="title-banner relative rounded-[30px] px-6 md:px-12 py-4 md:py-6 tv:py-[1.1vh] tv:px-[max(13vw,225px)] text-center max-w-5xl tv:max-w-none tv:w-full flex items-center justify-center gap-4 md:gap-8"
       >
         {logo && (
           <img
@@ -75,6 +76,7 @@ function TitleBanner({ title, logo }) {
           </p>
         )}
         </div>
+        <StringLights />
       </div>
     </div>
   );
@@ -395,7 +397,7 @@ function StatsBar({ total, waiting, completed }) {
 
   return (
     <div
-      className="rounded-[18px] p-3 sm:p-4 lg:p-5 tv:py-[0.9vh]"
+      className="relative overflow-hidden rounded-[18px] p-3 sm:p-4 lg:p-5 tv:py-[0.9vh]"
       style={{
         background: "linear-gradient(180deg, rgba(11,46,26,0.85) 0%, rgba(0,0,0,0.85) 100%)",
         border: `2px solid ${C.border}`,
@@ -403,7 +405,8 @@ function StatsBar({ total, waiting, completed }) {
         backdropFilter: "blur(8px)",
       }}
     >
-      <div className="grid grid-cols-[auto_auto] justify-around sm:justify-stretch sm:grid-cols-2 md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1.3fr] gap-4 lg:gap-5 items-center">
+      <SleighRide />
+      <div className="relative grid grid-cols-[auto_auto] justify-around sm:justify-stretch sm:grid-cols-2 md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1.3fr] gap-4 lg:gap-5 items-center">
         <Item icon={Users} iconBg={`linear-gradient(135deg, ${C.red}, ${C.darkRed})`} label="Total" value={total} testId="stat-total-live" />
         <Divider />
         <Item icon={Hourglass} iconBg={`linear-gradient(135deg, #3B82F6, ${C.royalBlue})`} label="Waiting" value={waiting} testId="stat-waiting-live" />
@@ -454,6 +457,8 @@ function CelebrationOverlay() {
           }}
         />
       ))}
+
+      <div className="sleigh-fly"><SantaSleigh className="w-full" /></div>
 
       {/* Pulsing rings */}
       <div className="absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2">

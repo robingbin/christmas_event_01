@@ -208,25 +208,59 @@ code {
     will-change: transform, opacity;
 }
 
-/* Santa sleigh crossing */
-@keyframes santa-cross {
-    0%   { transform: translate3d(-260px, 0, 0) rotate(-4deg); opacity: 0; }
-    5%   { opacity: 1; }
-    45%  { transform: translate3d(50vw, -30px, 0) rotate(-2deg); }
-    95%  { opacity: 1; }
-    100% { transform: translate3d(calc(100vw + 260px), 0, 0) rotate(2deg); opacity: 0; }
+/* Santa's sleigh: crosses its strip in about 12 seconds, then rests.
+   The strip-wide box and the sleigh move together, so any sleigh width starts and ends just out of sight. */
+@keyframes ride-strip { 0% { transform: translate3d(0, 0, 0); } 35%, 100% { transform: translate3d(100%, 0, 0); } }
+@keyframes ride-own-width { 0% { transform: translate3d(-100%, 0, 0); } 35%, 100% { transform: translate3d(0, 0, 0); } }
+.sleigh-ride { position: absolute; inset: 4% 0; pointer-events: none; animation: ride-strip 35s linear 2s infinite both; }
+.sleigh-ride svg { position: absolute; left: 0; top: 0; height: 100%; width: auto; max-width: none; animation: ride-own-width 35s linear 2s infinite both; }
+@media (max-width: 767px) { .sleigh-ride { inset: 25% 0; } }
+/* When a team finishes, a big Santa flies past with the confetti */
+@keyframes sleigh-fly {
+    from { transform: translate3d(-100%, 6vh, 0) rotate(-5deg); }
+    to   { transform: translate3d(100vw, -12vh, 0) rotate(-5deg); }
 }
-.santa-crossing {
-    position: fixed;
-    top: 12%;
+.sleigh-fly {
+    position: absolute;
+    top: 64%;
     left: 0;
-    font-size: clamp(3rem, 6vw, 5rem);
-    line-height: 1;
+    width: clamp(300px, 48vw, 1400px);
+    transform: translate3d(-100%, 0, 0);
+    animation: sleigh-fly 3.6s linear both;
+    will-change: transform;
+}
+@keyframes reindeer-run { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-4px); } }
+.reindeer-run { animation: reindeer-run 0.7s ease-in-out infinite; }
+@keyframes leg-kick { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(16deg); } }
+.reindeer-leg-front, .reindeer-leg-back { transform-box: fill-box; animation: leg-kick 0.7s ease-in-out infinite; }
+.reindeer-leg-front { transform-origin: 0 0; }
+.reindeer-leg-back { transform-origin: 100% 0; animation-direction: reverse; }
+@keyframes santa-wave { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(14deg); } }
+.santa-wave { transform-origin: 72px 50px; animation: santa-wave 0.9s ease-in-out infinite; }
+
+/* String lights under the title */
+.string-lights {
+    position: absolute;
+    top: calc(100% - 2px);
+    left: 24px;
+    right: 24px;
+    display: flex;
+    justify-content: space-between;
     pointer-events: none;
-    z-index: 6;
-    filter: drop-shadow(0 0 12px rgba(255,213,79,0.6));
-    animation: santa-cross 18s linear infinite;
-    will-change: transform, opacity;
+}
+.string-lights span {
+    width: clamp(9px, 1.2vh, 26px);
+    height: clamp(12px, 1.5vh, 32px);
+    border-radius: 40% 40% 50% 50%;
+    background: radial-gradient(circle at 40% 35%, #FFFFFF 0%, var(--bulb) 45%);
+    box-shadow: 0 0 0.9vh 0.3vh var(--bulb);
+    animation: bulb-blink 2.4s ease-in-out infinite;
+}
+@keyframes bulb-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+@media (max-width: 767px) { .string-lights span:nth-child(n+17) { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+    .sleigh-ride, .sleigh-fly { display: none; }
+    .string-lights span { animation: none; }
 }
 
 /* Shooting stars */

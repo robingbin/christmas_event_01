@@ -9,7 +9,7 @@ module.exports = {
     extend: {
       screens: {
         // Big enough to show the whole public display without scrolling
-        tv: { raw: '(min-width: 1024px) and (min-height: 680px)' },
+        tv: { raw: '(min-width: 900px) and (min-height: 500px)' },
       },
       fontFamily: {
         serif: ['"Playfair Display"', 'serif'],

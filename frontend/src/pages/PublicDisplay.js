@@ -35,7 +35,8 @@ function TitleBanner({ title, logo }) {
   // Split so first line = dark green, remaining lines = red subtitle
   const lines = (title || "").split("\n").filter(Boolean);
   const primary = lines[0] || title || "";
-  const subtitle = lines.slice(1).join(" ");
+  // Keep an ending like "- 2026" attached to the word before it
+  const subtitle = lines.slice(1).join(" ").trim().replace(/\s+([-–])\s+(\S+)$/, "\u00a0$1\u00a0$2");
 
   return (
     <div className="flex justify-center px-4 tv:px-0">
@@ -53,9 +54,9 @@ function TitleBanner({ title, logo }) {
         )}
         <div className="min-w-0">
         <h1
-          className="font-poppins font-black leading-snug text-xl md:text-3xl tv:text-[min(2.8vw,4.8vh)] tv:leading-snug"
+          className="font-extrabold text-balance leading-snug text-2xl md:text-4xl tv:text-[min(3vw,5.2vh)] tv:leading-snug"
           style={{
-            fontFamily: '"Noto Sans Tamil", "Poppins", sans-serif',
+            fontFamily: '"Noto Serif Tamil", "Playfair Display", serif',
             color: C.primaryGreen,
           }}
           data-testid="public-event-title"
@@ -64,9 +65,9 @@ function TitleBanner({ title, logo }) {
         </h1>
         {subtitle && (
           <p
-            className="font-poppins font-bold mt-2 tv:mt-1 text-base md:text-xl tv:text-[min(1.9vw,3.2vh)] leading-snug tv:leading-snug"
+            className="font-bold text-balance mt-1 text-lg md:text-2xl tv:text-[min(2.1vw,3.6vh)] leading-snug tv:leading-snug"
             style={{
-              fontFamily: '"Noto Sans Tamil", "Poppins", sans-serif',
+              fontFamily: '"Baloo Thambi 2", "Noto Sans Tamil", sans-serif',
               color: C.red,
             }}
           >

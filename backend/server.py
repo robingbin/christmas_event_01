@@ -584,6 +584,7 @@ PUBLIC_REGISTRATION_FIELDS = {
     "status": 1,
     "queue_position": 1,
     "completed_position": 1,
+    "completed_at": 1,
 }
 
 @api.get("/public/state")

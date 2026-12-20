@@ -10,6 +10,10 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { toast } from "sonner";
 import { CheckCircle2, Music, ChevronRight, Gift, Bell, UserX, Undo2 } from "lucide-react";
 
+// Always Indian time, whatever the device is set to
+const finishTime = (iso) =>
+  iso ? new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Asia/Kolkata" }) : "–";
+
 export default function JudgePage() {
   const [state, setState] = useState({ now: null, next: null, completed: [] });
   const [confirming, setConfirming] = useState(null); // { type, reg }
@@ -18,7 +22,9 @@ export default function JudgePage() {
   const load = async () => {
     try {
       const { data } = await api.get("/public/state");
-      setState({ now: data.now, next: data.next, completed: data.completed || [] });
+      // In the order they finished, so Undo is always the last one in the list
+      const completed = [...(data.completed || [])].sort((a, b) => new Date(a.completed_at || 0) - new Date(b.completed_at || 0));
+      setState({ now: data.now, next: data.next, completed });
     } catch (e) { console.error(e); }
   };
 
@@ -145,7 +151,7 @@ export default function JudgePage() {
               </Button>
             </div>
 
-            {/* Completed list — token + category only */}
+            {/* Completed list — order, token, category and finish time */}
             <Card className="p-6 md:p-8 bg-gradient-to-br from-white via-cream to-gold/5 border-2 border-gold/30 shadow-md relative overflow-hidden">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2">
@@ -160,21 +166,27 @@ export default function JudgePage() {
               {state.completed.length === 0 ? (
                 <div className="text-evergreen/50 italic text-center py-6">No completed performances yet</div>
               ) : (
-                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" data-testid="judge-completed-list">
-                  {state.completed.map((r) => (
+                <ol className="grid gap-2.5" data-testid="judge-completed-list">
+                  {state.completed.map((r, i) => (
                     <li
                       key={r.id}
-                      className="flex items-center justify-between bg-white border-2 border-gold/25 rounded-xl px-4 py-3 hover:border-gold/60 transition-colors"
+                      className="flex items-center gap-3 md:gap-4 bg-white border-2 border-gold/25 rounded-xl px-3 md:px-4 py-3"
                     >
-                      <span className="font-serif font-black text-cranberry text-2xl md:text-3xl tracking-tight" data-testid={`judge-completed-token-${r.token}`}>
-                        {r.token}
+                      <span className="shrink-0 min-w-8 h-8 px-1.5 rounded-full bg-evergreen text-cream text-sm font-bold tabular-nums flex items-center justify-center" data-testid={`judge-completed-order-${r.token}`}>
+                        {i + 1}
                       </span>
-                      <span className="text-evergreen/70 text-sm md:text-base font-medium text-right ml-3">
-                        {r.category_name}
-                      </span>
+                      <div className="flex-1 min-w-0 sm:flex sm:items-center sm:gap-4">
+                        <div className="font-serif font-black text-cranberry text-2xl md:text-3xl tracking-tight whitespace-nowrap sm:w-40" data-testid={`judge-completed-token-${r.token}`}>
+                          {r.token}
+                        </div>
+                        <div className="text-evergreen/70 text-sm md:text-base font-medium">{r.category_name}</div>
+                      </div>
+                      <time dateTime={r.completed_at || undefined} className="shrink-0 whitespace-nowrap text-evergreen text-base md:text-lg font-semibold tabular-nums" data-testid={`judge-completed-time-${r.token}`}>
+                        {finishTime(r.completed_at)}
+                      </time>
                     </li>
                   ))}
-                </ul>
+                </ol>
               )}
             </Card>
           </div>

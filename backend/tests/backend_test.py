@@ -239,6 +239,8 @@ class TestRegistrationFlow:
         assert len(s["completed"]) == 1
         assert s["completed"][0]["token"] == "KAS-001"
         assert s["completed"][0]["status"] == "completed"
+        assert s["completed"][0]["completed_at"]  # the judge page shows this time
+        assert "mobile" not in s["completed"][0] and "incharge_name" not in s["completed"][0]
 
     def test_reorder_waiting_admin(self, admin_token):
         # remaining waiting: KAS-002 (pos0), KAJ-001 (pos1)

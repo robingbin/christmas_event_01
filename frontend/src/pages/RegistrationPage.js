@@ -105,7 +105,7 @@ export default function RegistrationPage() {
         <main className="max-w-6xl mx-auto p-4 md:p-8 space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
             {/* Form */}
-            <Card className="lg:col-span-2 p-6 bg-white/95 border-gold/20 shadow-md">
+            <Card className="lg:col-span-2 p-4 sm:p-6 bg-white/95 border-gold/20 shadow-md">
               <h2 className="font-serif text-2xl text-evergreen font-bold mb-1">New Registration</h2>
               <p className="text-sm text-evergreen/60 mb-5">Fill the form to generate a token.</p>
               <form onSubmit={onSubmit} className="space-y-4">
@@ -183,7 +183,7 @@ export default function RegistrationPage() {
             </Card>
 
             {/* List */}
-            <Card className="lg:col-span-3 p-6 bg-white/95 border-gold/20 shadow-md">
+            <Card className="lg:col-span-3 p-4 sm:p-6 bg-white/95 border-gold/20 shadow-md">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <h2 className="font-serif text-2xl text-evergreen font-bold">All Registrations ({registrations.length})</h2>
                 <div className="relative w-full sm:w-64">
@@ -199,7 +199,7 @@ export default function RegistrationPage() {
               </div>
               <div className="border border-evergreen/10 rounded-xl overflow-hidden">
                 <div className="max-h-[560px] overflow-y-auto">
-                  <Table>
+                  <Table className="stack-table">
                     <TableHeader className="bg-evergreen/5 sticky top-0">
                       <TableRow>
                         <TableHead className="text-evergreen font-semibold">Token</TableHead>
@@ -213,9 +213,9 @@ export default function RegistrationPage() {
                       {filtered.map((r) => (
                         <TableRow key={r.id} className="hover:bg-gold/5">
                           <TableCell className="font-serif font-bold text-cranberry whitespace-nowrap">{r.token}</TableCell>
-                          <TableCell>{r.church_name}</TableCell>
+                          <TableCell className="cell-wide">{r.church_name}</TableCell>
                           <TableCell className="text-sm">{r.category_name}</TableCell>
-                          <TableCell>
+                          <TableCell className="cell-status">
                             <span className={`text-xs px-2 py-1 rounded-full ${r.status === "completed" ? "bg-evergreen/10 text-evergreen" : "bg-gold/20 text-gold"}`}>
                               {r.status === "completed" ? "Completed" : "Waiting"}
                             </span>
@@ -257,7 +257,7 @@ export default function RegistrationPage() {
           {successToken && (
             <div className="py-6 text-center">
               <div className="text-sm text-evergreen/60 uppercase tracking-widest mb-2">Token Number</div>
-              <div className="text-6xl md:text-7xl font-serif font-black text-cranberry token-glow" data-testid="reg-success-token">
+              <div className="text-[min(3.75rem,15vw)] md:text-7xl whitespace-nowrap font-serif font-black text-cranberry token-glow" data-testid="reg-success-token">
                 {successToken.token}
               </div>
               <div className="mt-4 text-lg text-evergreen">{successToken.church_name}</div>

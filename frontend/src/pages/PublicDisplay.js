@@ -135,11 +135,11 @@ function NowCard({ reg }) {
         </h2>
       </div>
       {/* Body */}
-      <Fit className="bg-white px-4 md:px-8 lg:px-10 py-6 md:py-9 tv:py-[1vh] text-center min-h-[320px] tv:min-h-0 flex-1">
+      <Fit className="bg-white px-4 md:px-8 lg:px-10 py-6 md:py-9 tv:py-[1vh] text-center md:min-h-[320px] tv:min-h-0 flex-1">
         {reg ? (
           <>
             <div
-              className={`font-poppins leading-[0.9] tracking-tight whitespace-nowrap mx-auto max-w-full text-[clamp(2.75rem,8.5vw,7.5rem)] ${reg.token.length > 8 ? "tv:text-[min(6.5vw,11vh)]" : "tv:text-[min(9vw,14.5vh)]"}`}
+              className={`font-poppins leading-[0.9] tracking-tight whitespace-nowrap mx-auto max-w-full text-[clamp(2.75rem,16vw,7.5rem)] md:text-[clamp(2.75rem,8.5vw,7.5rem)] ${reg.token.length > 8 ? "tv:text-[min(6.5vw,11vh)]" : "tv:text-[min(9vw,14.5vh)]"}`}
               style={{
                 fontWeight: 900,
                 color: C.red,
@@ -318,12 +318,12 @@ function WaitingPanel({ items }) {
 
       {/* Column headers */}
       <div
-        className="grid grid-cols-[minmax(80px,0.9fr)_minmax(0,2.2fr)_minmax(0,1.5fr)] gap-4 md:gap-6 py-3 px-5 md:px-6 tv:px-[1.2vw] tv:gap-[1.2vw] tv:py-[0.9vh] text-white text-xs md:text-sm lg:text-base tv:text-[min(1.2vw,1.9vh)] tv:leading-tight font-poppins font-bold uppercase tracking-wider"
+        className="grid grid-cols-[84px_minmax(0,1fr)] gap-x-3 sm:grid-cols-[minmax(80px,0.9fr)_minmax(0,2.2fr)_minmax(0,1.5fr)] sm:gap-4 md:gap-6 py-3 px-4 sm:px-5 md:px-6 tv:px-[1.2vw] tv:gap-[1.2vw] tv:py-[0.9vh] text-white text-xs md:text-sm lg:text-base tv:text-[min(1.2vw,1.9vh)] tv:leading-tight font-poppins font-bold uppercase tracking-wider"
         style={{ background: C.royalBlue }}
       >
         <div className="text-center">Token</div>
-        <div className="text-left">Church Name</div>
-        <div className="text-left">Category</div>
+        <div className="text-left">Church Name<span className="sm:hidden"> / Category</span></div>
+        <div className="hidden sm:block text-left">Category</div>
       </div>
 
       {/* Rows */}
@@ -337,15 +337,15 @@ function WaitingPanel({ items }) {
             {visible.map((r, idx) => (
               <li
                 key={r.id}
-                className="grid grid-cols-[minmax(80px,0.9fr)_minmax(0,2.2fr)_minmax(0,1.5fr)] gap-4 md:gap-6 items-center px-5 md:px-6 tv:px-[1.2vw] tv:gap-[1.2vw] animate-slide-in text-[clamp(0.95rem,1.15vw,1.2rem)] tv:text-[min(1.6vw,2.6vh)] tv:leading-tight"
+                className="grid grid-cols-[84px_minmax(0,1fr)] gap-x-3 sm:grid-cols-[minmax(80px,0.9fr)_minmax(0,2.2fr)_minmax(0,1.5fr)] sm:gap-4 md:gap-6 items-center px-4 py-2 sm:px-5 sm:py-0 md:px-6 tv:px-[1.2vw] tv:gap-[1.2vw] animate-slide-in text-[clamp(0.95rem,1.15vw,1.2rem)] tv:text-[min(1.6vw,2.6vh)] tv:leading-tight"
                 style={{
                   minHeight: `${rowHeight}px`,
                   background: idx % 2 === 0 ? "#FFFFFF" : "#F3F4F6",
                 }}
               >
-                <div className="font-poppins font-extrabold text-center whitespace-nowrap" style={{ color: C.primaryGreen }}>{r.token}</div>
-                <div className="font-poppins font-semibold truncate tv:whitespace-normal tv:line-clamp-2" style={{ color: "#1F2937" }} title={r.church_name}>{r.church_name}</div>
-                <div className="font-poppins truncate tv:whitespace-normal tv:line-clamp-2" style={{ color: "#374151" }} title={r.category_name}>{r.category_name}</div>
+                <div className="font-poppins font-extrabold text-center whitespace-nowrap row-span-2 sm:row-span-1" style={{ color: C.primaryGreen }}>{r.token}</div>
+                <div className="font-poppins font-semibold leading-snug break-words tv:leading-tight tv:line-clamp-2" style={{ color: "#1F2937" }} title={r.church_name}>{r.church_name}</div>
+                <div className="font-poppins col-start-2 sm:col-start-auto leading-snug break-words tv:leading-tight tv:line-clamp-2" style={{ color: "#374151" }} title={r.category_name}>{r.category_name}</div>
               </li>
             ))}
           </ul>
@@ -366,15 +366,15 @@ function StatsBar({ total, waiting, completed }) {
   );
 
   const Item = ({ icon: Icon, iconBg, label, value, testId, isTime = false }) => (
-    <div className="flex items-center gap-3 md:gap-4 justify-center" data-testid={testId}>
+    <div className="flex items-center gap-2 sm:gap-3 lg:gap-4 justify-start sm:justify-center min-w-0" data-testid={testId}>
       <div
-        className="w-12 h-12 md:w-14 md:h-14 tv:w-[6vh] tv:h-[6vh] rounded-full flex items-center justify-center flex-shrink-0"
+        className="w-[clamp(2rem,10vw,2.5rem)] h-[clamp(2rem,10vw,2.5rem)] sm:w-12 sm:h-12 lg:w-14 lg:h-14 tv:w-[6vh] tv:h-[6vh] rounded-full flex items-center justify-center flex-shrink-0"
         style={{
           background: iconBg,
           boxShadow: `0 0 15px ${iconBg.split(",")[0].replace("linear-gradient(135deg", "")}55`,
         }}
       >
-        <Icon className="w-6 h-6 md:w-7 md:h-7 tv:w-[3vh] tv:h-[3vh] text-white" strokeWidth={2.5} />
+        <Icon className="w-5 h-5 sm:w-6 sm:h-6 lg:w-7 lg:h-7 tv:w-[3vh] tv:h-[3vh] text-white" strokeWidth={2.5} />
       </div>
       <div className="leading-tight text-left">
         <div className="font-poppins font-bold text-white uppercase text-[10px] md:text-xs tv:text-[min(1vw,1.7vh)] tv:leading-tight tracking-widest" style={{ color: C.text }}>
@@ -382,8 +382,8 @@ function StatsBar({ total, waiting, completed }) {
         </div>
         {isTime ? (
           <>
-            <div className="font-poppins font-black text-white text-2xl md:text-3xl tv:text-[min(2.2vw,3.6vh)] tv:leading-tight whitespace-nowrap" style={{ color: C.warmGold }}>{time}</div>
-            <div className="font-poppins text-xs md:text-sm tv:text-[min(1vw,1.7vh)] tv:leading-tight whitespace-nowrap" style={{ color: C.text }}>{date}</div>
+            <div className="font-poppins font-black text-white text-xl sm:text-2xl lg:text-3xl tv:text-[min(2.2vw,3.6vh)] tv:leading-tight whitespace-nowrap" style={{ color: C.warmGold }}>{time}</div>
+            <div className="font-poppins text-[clamp(10px,2.8vw,11px)] sm:text-xs lg:text-sm tv:text-[min(1vw,1.7vh)] tv:leading-tight whitespace-nowrap" style={{ color: C.text }}>{date}</div>
           </>
         ) : (
           <div className="font-poppins font-black text-white text-3xl md:text-4xl tv:text-[min(3vw,4.8vh)] tv:leading-none">{value}</div>
@@ -394,7 +394,7 @@ function StatsBar({ total, waiting, completed }) {
 
   return (
     <div
-      className="rounded-[18px] p-4 md:p-5 tv:py-[0.9vh]"
+      className="rounded-[18px] p-3 sm:p-4 lg:p-5 tv:py-[0.9vh]"
       style={{
         background: "linear-gradient(180deg, rgba(11,46,26,0.85) 0%, rgba(0,0,0,0.85) 100%)",
         border: `2px solid ${C.border}`,
@@ -402,7 +402,7 @@ function StatsBar({ total, waiting, completed }) {
         backdropFilter: "blur(8px)",
       }}
     >
-      <div className="grid grid-cols-2 md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1.3fr] gap-4 md:gap-5 items-center">
+      <div className="grid grid-cols-[auto_auto] justify-around sm:justify-stretch sm:grid-cols-2 md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1.3fr] gap-4 lg:gap-5 items-center">
         <Item icon={Users} iconBg={`linear-gradient(135deg, ${C.red}, ${C.darkRed})`} label="Total" value={total} testId="stat-total-live" />
         <Divider />
         <Item icon={Hourglass} iconBg={`linear-gradient(135deg, #3B82F6, ${C.royalBlue})`} label="Waiting" value={waiting} testId="stat-waiting-live" />
@@ -614,7 +614,7 @@ export default function PublicDisplay() {
         {/* Merry Christmas footer */}
         <div className={`mt-5 md:mt-6 tv:mt-[0.5vh] text-center flex-shrink-0 ${settings.announcement ? "tv:hidden" : ""}`}>
           <div
-            className="font-script text-3xl md:text-4xl tv:text-[min(2.2vw,3.4vh)] tv:leading-tight"
+            className="font-script whitespace-nowrap text-[min(1.875rem,7vw)] md:text-4xl tv:text-[min(2.2vw,3.4vh)] tv:leading-tight"
             style={{
               color: C.warmGold,
               textShadow: `0 0 20px rgba(255,213,79,0.7), 0 2px 4px rgba(0,0,0,0.5)`,

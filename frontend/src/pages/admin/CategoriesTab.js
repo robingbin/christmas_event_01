@@ -67,14 +67,14 @@ export default function CategoriesTab() {
   };
 
   return (
-    <Card className="p-6 bg-white border-gold/20 shadow-md">
+    <Card className="p-4 sm:p-6 bg-white border-gold/20 shadow-md">
       <div className="flex items-center justify-between mb-4">
         <h2 className="font-serif text-2xl text-evergreen font-bold">Categories</h2>
         <Button onClick={() => { setForm(empty); setAddOpen(true); }} className="bg-evergreen hover:bg-evergreenDark text-cream" data-testid="cat-add-btn">
           <Plus className="w-4 h-4 mr-1" /> Add Category
         </Button>
       </div>
-      <Table>
+      <Table className="compact-table">
         <TableHeader className="bg-evergreen/5">
           <TableRow>
             <TableHead className="text-evergreen font-semibold">Name</TableHead>

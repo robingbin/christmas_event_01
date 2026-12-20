@@ -18,7 +18,7 @@ function SortableRow({ id, position, item, disabled, action, done = false }) {
     <div
       ref={setNodeRef}
       style={style}
-      className="flex items-center gap-3 bg-white border border-evergreen/10 rounded-xl p-3 hover:border-gold/40 transition-colors"
+      className="flex flex-wrap sm:flex-nowrap items-center gap-x-2 sm:gap-x-3 gap-y-1 bg-white border border-evergreen/10 rounded-xl p-3 hover:border-gold/40 transition-colors"
       data-testid={`queue-row-${item.token}`}
     >
       <button
@@ -31,12 +31,12 @@ function SortableRow({ id, position, item, disabled, action, done = false }) {
         <GripVertical className="w-5 h-5" />
       </button>
       <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${badgeColor}`}>{label}</span>
-      <div className="font-serif font-bold text-cranberry text-lg min-w-[90px]">{item.token}</div>
-      <div className="flex-1 min-w-0">
-        <div className="font-medium text-evergreen truncate">{item.church_name}</div>
+      <div className="font-serif font-bold text-cranberry text-lg whitespace-nowrap sm:min-w-[90px]">{item.token}</div>
+      <div className="order-last basis-full pl-9 sm:order-none sm:basis-0 sm:pl-0 flex-1 min-w-0">
+        <div className="font-medium text-evergreen break-words sm:truncate">{item.church_name}</div>
         <div className="text-xs text-evergreen/60">{item.category_name}</div>
       </div>
-      {action}
+      {action && <div className="ml-auto flex-shrink-0">{action}</div>}
     </div>
   );
 }
@@ -111,7 +111,7 @@ export default function QueueTab() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* Waiting */}
-      <Card className="p-6 bg-white border-gold/20 shadow-md">
+      <Card className="p-4 sm:p-6 bg-white border-gold/20 shadow-md">
         <div className="flex items-center gap-2 mb-3">
           <Crown className="w-5 h-5 text-gold" />
           <h2 className="font-serif text-2xl text-evergreen font-bold">Queue (Waiting)</h2>
@@ -145,7 +145,7 @@ export default function QueueTab() {
       </Card>
 
       {/* Completed */}
-      <Card className="p-6 bg-white border-gold/20 shadow-md">
+      <Card className="p-4 sm:p-6 bg-white border-gold/20 shadow-md">
         <div className="flex items-center gap-2 mb-3">
           <ChevronRight className="w-5 h-5 text-cranberry" />
           <h2 className="font-serif text-2xl text-evergreen font-bold">Completed</h2>

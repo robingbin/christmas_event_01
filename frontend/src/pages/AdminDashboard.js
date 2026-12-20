@@ -15,9 +15,9 @@ import { toast } from "sonner";
 
 function StatCard({ label, value, color, testId }) {
   return (
-    <Card className={`p-6 bg-white border-l-4 shadow-md hover:shadow-lg transition-shadow`} style={{ borderLeftColor: color }} data-testid={testId}>
-      <div className="text-xs uppercase tracking-widest text-evergreen/60 mb-1">{label}</div>
-      <div className="text-4xl font-serif font-bold" style={{ color }}>{value}</div>
+    <Card className={`p-3 sm:p-6 bg-white border-l-4 shadow-md hover:shadow-lg transition-shadow`} style={{ borderLeftColor: color }} data-testid={testId}>
+      <div className="text-[10px] sm:text-xs uppercase tracking-wide sm:tracking-widest text-evergreen/60 mb-1">{label}</div>
+      <div className="text-3xl sm:text-4xl font-serif font-bold" style={{ color }}>{value}</div>
     </Card>
   );
 }
@@ -42,8 +42,8 @@ export default function AdminDashboard() {
         <TopBar title="Admin Dashboard" subtitle="Full event control" />
         <main className="max-w-7xl mx-auto p-4 md:p-8 space-y-6">
           {/* Stats */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <StatCard label="Total Registrations" value={stats.total} color="#0B3B24" testId="stat-total" />
+          <div className="grid grid-cols-3 gap-2 sm:gap-4">
+            <StatCard label="Total" value={stats.total} color="#0B3B24" testId="stat-total" />
             <StatCard label="Waiting" value={stats.waiting} color="#D4AF37" testId="stat-waiting" />
             <StatCard label="Completed" value={stats.completed} color="#9E1B22" testId="stat-completed" />
           </div>

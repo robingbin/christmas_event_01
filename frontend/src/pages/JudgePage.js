@@ -74,14 +74,14 @@ export default function JudgePage() {
         <main className="max-w-4xl mx-auto p-4 md:p-8">
           <div className="grid gap-6">
             {/* NOW */}
-            <Card className="p-8 md:p-12 bg-gradient-to-br from-evergreen to-evergreenDark border-2 border-gold shadow-2xl text-center relative overflow-hidden animate-fade-in-up christmas-lights">
+            <Card className="px-4 py-8 md:p-12 bg-gradient-to-br from-evergreen to-evergreenDark border-2 border-gold shadow-2xl text-center relative overflow-hidden animate-fade-in-up christmas-lights">
               <div className="flex items-center justify-center gap-2 text-gold uppercase tracking-[0.3em] text-sm mb-3">
                 <Music className="w-5 h-5 animate-pulse" />
                 Now Performing
               </div>
               {state.now ? (
                 <>
-                  <div className="text-[18vw] md:text-[10rem] font-serif font-black text-gold token-glow leading-none" data-testid="judge-now-token">
+                  <div className="text-[min(15vw,8.5rem)] whitespace-nowrap font-serif font-black text-gold token-glow leading-none" data-testid="judge-now-token">
                     {state.now.token}
                   </div>
                   <div className="mt-4 text-cream text-xl md:text-2xl font-sans" data-testid="judge-now-category">
@@ -101,7 +101,7 @@ export default function JudgePage() {
               </div>
               {state.next ? (
                 <>
-                  <div className="text-5xl md:text-6xl font-serif font-black text-cranberry" data-testid="judge-next-token">
+                  <div className="text-5xl md:text-6xl whitespace-nowrap font-serif font-black text-cranberry" data-testid="judge-next-token">
                     {state.next.token}
                   </div>
                   <div className="mt-2 text-evergreen/80 text-base md:text-lg" data-testid="judge-next-category">

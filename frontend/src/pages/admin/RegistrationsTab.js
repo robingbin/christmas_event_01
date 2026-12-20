@@ -101,7 +101,7 @@ export default function RegistrationsTab() {
   });
 
   return (
-    <Card className="p-6 bg-white border-gold/20 shadow-md">
+    <Card className="p-4 sm:p-6 bg-white border-gold/20 shadow-md">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h2 className="font-serif text-2xl text-evergreen font-bold">Registrations <span className="text-base text-evergreen/60">({filtered.length})</span></h2>
         <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
@@ -137,7 +137,7 @@ export default function RegistrationsTab() {
       </div>
       <div className="border border-evergreen/10 rounded-xl overflow-hidden">
         <div className="max-h-[600px] overflow-y-auto">
-          <Table>
+          <Table className="stack-table">
             <TableHeader className="bg-evergreen/5 sticky top-0">
               <TableRow>
                 <TableHead className="text-evergreen font-semibold">Token</TableHead>
@@ -153,11 +153,11 @@ export default function RegistrationsTab() {
               {filtered.map((r) => (
                 <TableRow key={r.id} className="hover:bg-gold/5">
                   <TableCell className="font-serif font-bold text-cranberry whitespace-nowrap">{r.token}</TableCell>
-                  <TableCell>{r.church_name}</TableCell>
+                  <TableCell className="cell-wide">{r.church_name}</TableCell>
                   <TableCell className="text-sm">{r.category_name}</TableCell>
                   <TableCell className="text-sm">{r.incharge_name}</TableCell>
                   <TableCell className="text-sm">{r.mobile}</TableCell>
-                  <TableCell>
+                  <TableCell className="cell-status">
                     <span className={`text-xs px-2 py-1 rounded-full ${r.status === "completed" ? "bg-evergreen/10 text-evergreen" : "bg-gold/20 text-gold"}`}>
                       {r.status === "completed" ? "Completed" : "Waiting"}
                     </span>

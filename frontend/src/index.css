@@ -278,3 +278,17 @@ code {
     animation: bg-twinkle 3s ease-in-out infinite;
     will-change: opacity, transform;
 }
+
+/* Phones: registration tables become stacked rows, so nobody has to swipe sideways */
+@media (max-width: 639px) {
+    .stack-table, .stack-table tbody { display: block; }
+    .stack-table thead { display: none; }
+    .stack-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 10px 12px; }
+    .stack-table td { display: block; padding: 0; order: 3; }
+    .stack-table td:first-child { order: 0; font-size: 1.125rem; }
+    .stack-table td.cell-status { order: 1; margin-left: auto; }
+    .stack-table td.cell-wide { order: 2; flex-basis: 100%; font-weight: 500; font-size: 1rem; overflow-wrap: anywhere; }
+    .stack-table td:last-child { order: 4; margin-left: auto; }
+    .stack-table td[colspan] { flex-basis: 100%; padding: 2rem 0; font-size: 0.875rem; }
+    .compact-table th, .compact-table td { padding: 8px 5px; }
+}

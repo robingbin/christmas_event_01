@@ -75,7 +75,7 @@ export default function SettingsTab({ onReset }) {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       {/* Announcement */}
-      <Card className="p-6 bg-white border-gold/20 shadow-md lg:col-span-2">
+      <Card className="p-4 sm:p-6 bg-white border-gold/20 shadow-md lg:col-span-2">
         <h2 className="font-serif text-2xl text-evergreen font-bold mb-1">Announcement</h2>
         <p className="text-sm text-evergreen/60 mb-4">Shows a message on the public display straight away, for example a lunch break.</p>
         <form className="flex flex-col sm:flex-row gap-2" onSubmit={(e) => { e.preventDefault(); saveAnnouncement(announcement); }}>
@@ -94,7 +94,7 @@ export default function SettingsTab({ onReset }) {
       </Card>
 
       {/* Event title & branding */}
-      <Card className="p-6 bg-white border-gold/20 shadow-md">
+      <Card className="p-4 sm:p-6 bg-white border-gold/20 shadow-md">
         <h2 className="font-serif text-2xl text-evergreen font-bold mb-4">Event Branding</h2>
         <div className="space-y-4">
           <div>
@@ -129,7 +129,7 @@ export default function SettingsTab({ onReset }) {
       </Card>
 
       {/* Export & Reset */}
-      <Card className="p-6 bg-white border-gold/20 shadow-md space-y-6">
+      <Card className="p-4 sm:p-6 bg-white border-gold/20 shadow-md space-y-6">
         <div>
           <h2 className="font-serif text-2xl text-evergreen font-bold mb-2">Data Export</h2>
           <p className="text-sm text-evergreen/60 mb-4">Download the complete registration list as a CSV file.</p>

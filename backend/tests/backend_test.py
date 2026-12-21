@@ -352,6 +352,30 @@ class TestRegistrationFlow:
 
         requests.post(f"{API}/reset-event", headers=_hdr(admin_token), timeout=20)
 
+    def test_form_list(self, admin_token, reg_token, judge_token, categories):
+        def call(method, path, token, **kw):
+            return requests.request(method, f"{API}/{path}", headers=_hdr(token), timeout=30, **kw)
+
+        # Names and phone numbers: never without a login, never for the judge
+        assert requests.get(f"{API}/form-list", timeout=15).status_code == 401
+        assert call("GET", "form-list", judge_token).status_code == 403
+        assert call("GET", "form-list", reg_token).status_code == 200
+        assert call("GET", "form-link", reg_token).status_code == 403
+        assert call("PUT", "form-link", reg_token, json={"url": ""}).status_code == 403
+        assert call("PUT", "form-link", admin_token, json={"url": "http://127.0.0.1/x"}).status_code == 400
+
+        # One sign-up gets one token, even when two desks press at the same moment
+        kas = next(c for c in categories if c["prefix"] == "KAS")
+        body = {"church_name": "TEST_Form", "category_id": kas["id"], "incharge_name": "X", "mobile": "1", "form_key": "TEST_key"}
+        with ThreadPoolExecutor(6) as pool:
+            made = list(pool.map(lambda _: call("POST", "registrations", reg_token, json=body), range(6)))
+        assert sorted(r.status_code for r in made) == [200] + [409] * 5
+        reg_id = next(r.json()["id"] for r in made if r.status_code == 200)
+        assert call("DELETE", f"registrations/{reg_id}", admin_token).status_code == 200
+        again = call("POST", "registrations", reg_token, json=body)
+        assert again.status_code == 200
+        call("DELETE", f"registrations/{again.json()['id']}", admin_token)
+
     def test_delete_category_in_use(self, admin_token, categories):
         # Create a registration then try to delete the category (must be same class/worker
         # to avoid xdist parallel state interference).

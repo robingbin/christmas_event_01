@@ -3,6 +3,7 @@ import api, { apiErrorMessage } from "@/lib/api";
 import { useLive } from "@/lib/useLive";
 import { printSlip } from "@/lib/printSlip";
 import { tidy, cleanMobile, isMobile, findDuplicate, churchNames } from "@/lib/registration";
+import FormList from "@/components/FormList";
 import TopBar from "@/components/TopBar";
 import SnowLayer from "@/components/SnowLayer";
 import { Card } from "@/components/ui/card";
@@ -19,6 +20,7 @@ import { Sparkles, Pencil, Trash2, Search, Printer, AlertTriangle } from "lucide
 export default function RegistrationPage() {
   const [categories, setCategories] = useState([]);
   const [registrations, setRegistrations] = useState([]);
+  const [formList, setFormList] = useState({ connected: false, entries: [] });
   const [form, setForm] = useState({ church_name: "", category_id: "", incharge_name: "", mobile: "" });
   const [submitting, setSubmitting] = useState(false);
   const [successToken, setSuccessToken] = useState(null);
@@ -29,14 +31,16 @@ export default function RegistrationPage() {
 
   const load = async () => {
     try {
-      const [cats, regs, settings] = await Promise.all([
+      const [cats, regs, settings, signUps] = await Promise.all([
         api.get("/categories"),
         api.get("/registrations"),
         api.get("/settings"),
+        api.get("/form-list"),
       ]);
       setEventTitle(settings.data.event_title || "");
       setCategories(cats.data.filter((c) => c.active));
       setRegistrations(regs.data);
+      setFormList(signUps.data);
     } catch (e) { toast.error(apiErrorMessage(e), { id: "load-error" }); }
   };
 
@@ -103,6 +107,15 @@ export default function RegistrationPage() {
       <div className="relative z-10">
         <TopBar title="Registration Desk" subtitle="Add & manage participants" />
         <main className="max-w-6xl mx-auto p-4 md:p-8 space-y-6">
+          {formList.connected && (
+            <FormList
+              list={formList}
+              setList={setFormList}
+              registrations={registrations}
+              categories={categories}
+              onRegistered={(reg) => { setRegistrations((all) => [...all.filter((r) => r.id !== reg.id), reg]); setSuccessToken(reg); }}
+            />
+          )}
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
             {/* Form */}
             <Card className="lg:col-span-2 p-4 sm:p-6 bg-white/95 border-gold/20 shadow-md">

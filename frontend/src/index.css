@@ -49,8 +49,9 @@ code {
 }
 
 /* Christmas string-lights top border */
+/* Windows (dialogs) are already placed in the middle of the screen; "relative" would push them out of view */
+.christmas-lights:not([role="dialog"]) { position: relative; }
 .christmas-lights {
-    position: relative;
     border-top: 3px solid #D4AF37;
     box-shadow: 0 -5px 20px rgba(212, 175, 55, 0.35);
 }

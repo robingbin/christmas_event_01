@@ -16,7 +16,7 @@ An update means replacing files in `backend` and `frontend`, then restarting the
 
 Copy these from the project into the same places on the NAS, replacing the old ones:
 
-- `backend\server.py`
+- `backend\server.py` and `backend\google_form.py`
 - `frontend\src`
 - `frontend\public`
 - `frontend\tailwind.config.js`

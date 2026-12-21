@@ -22,6 +22,8 @@ from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field
 
+import google_form
+
 # ============= Setup =============
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
@@ -127,6 +129,7 @@ class RegistrationCreate(BaseModel):
     category_id: str
     incharge_name: str
     mobile: str
+    form_key: Optional[str] = Field(default=None, max_length=200)  # set when it comes from the Google Form list
 
 class RegistrationUpdate(BaseModel):
     church_name: Optional[str] = None
@@ -142,6 +145,9 @@ class SettingsUpdate(BaseModel):
     logo_url: Optional[str] = None
     banner_url: Optional[str] = None
     announcement: Optional[str] = Field(default=None, max_length=200)
+
+class FormLink(BaseModel):
+    url: str = Field(max_length=500)
 
 # ============= FastAPI app =============
 _fastapi = FastAPI()
@@ -163,6 +169,8 @@ DEFAULT_CATEGORIES = [
     {"name": "Kolattam Junior", "prefix": "KOJ", "display_order": 4},
     {"name": "Lorry Bavani", "prefix": "LB", "display_order": 5},
     {"name": "Choir", "prefix": "CH", "display_order": 6},
+    {"name": "Group Song - Churches", "prefix": "GSC", "display_order": 7},
+    {"name": "Group Song - Institutions", "prefix": "GSI", "display_order": 8},
 ]
 
 DEFAULT_TITLE = "சொத்தவிளை C.S.I. திருச்சபை நடத்தும் 5 வது மாபெரும் களியல் மற்றும் கோலாட்ட போட்டிகள் - 2026"
@@ -228,6 +236,7 @@ async def on_startup():
         })
 
     logger.info("Startup seeding complete")
+    _fastapi.state.form_task = asyncio.create_task(form_sync_loop())
 
 
 # ============= Auth Endpoints =============
@@ -393,6 +402,10 @@ async def create_registration(body: RegistrationCreate, _: dict = Depends(requir
     if not cat.get("active", True):
         raise HTTPException(status_code=400, detail="Category is disabled")
     async with queue_lock:
+        if body.form_key:
+            given = await db.registrations.find_one({"form_key": body.form_key})
+            if given:
+                raise HTTPException(status_code=409, detail=f"This sign-up already has token {given['token']}")
         doc = {
             "id": str(uuid.uuid4()),
             "token": await next_token(cat["prefix"]),
@@ -402,6 +415,7 @@ async def create_registration(body: RegistrationCreate, _: dict = Depends(requir
             "category_prefix": cat["prefix"],
             "incharge_name": body.incharge_name,
             "mobile": body.mobile,
+            "form_key": body.form_key,
             "status": "waiting",
             "queue_position": await _next_queue_position(),
             "completed_position": None,
@@ -572,6 +586,78 @@ async def update_settings(body: SettingsUpdate, _: dict = Depends(require_role("
     return {"ok": True}
 
 
+# ============= Google Form list =============
+# Kept in its own document: the "main" settings are public, but this holds names and phone numbers.
+FORM_SYNC_SECONDS = 60
+form_lock = asyncio.Lock()
+
+async def sync_form() -> None:
+    """Read the sheet again. If that fails, the last good list stays."""
+    async with form_lock:
+        doc = await db.settings.find_one({"id": "google_form"})
+        if not doc or not doc.get("url"):
+            return
+        now = datetime.now(timezone.utc).isoformat()
+        try:
+            text = await asyncio.to_thread(google_form.download, doc["sheet_id"], doc["gid"])
+            entries = google_form.parse_entries(text)
+            update = {"entries": entries, "last_ok": now, "error": ""}
+        except google_form.SheetError as e:
+            update = {"error": str(e)}
+        await db.settings.update_one({"id": "google_form"}, {"$set": update})
+    if any(doc.get(k) != update[k] for k in ("entries", "error") if k in update):
+        await broadcast_update("form")
+
+async def form_sync_loop():
+    while True:
+        try:
+            await sync_form()
+        except Exception:
+            logger.exception("Reading the Google Form list failed")
+        await asyncio.sleep(FORM_SYNC_SECONDS)
+
+@api.get("/form-list")
+async def form_list(_: dict = Depends(require_role("admin", "registration"))):
+    doc = await db.settings.find_one({"id": "google_form"}) or {}
+    cats = await db.categories.find({"active": True}, {"_id": 0}).sort("display_order", 1).to_list(1000)
+    return {
+        "connected": bool(doc.get("url")),
+        "last_ok": doc.get("last_ok"),
+        "error": doc.get("error", ""),
+        "entries": [{**e, "category_ids": google_form.match_categories(e["event"], cats)} for e in doc.get("entries", [])],
+    }
+
+@api.post("/form-list/refresh")
+async def refresh_form_list(user: dict = Depends(require_role("admin", "registration"))):
+    await sync_form()
+    return await form_list(user)
+
+@api.get("/form-link")
+async def get_form_link(_: dict = Depends(require_role("admin"))):
+    doc = await db.settings.find_one({"id": "google_form"}) or {}
+    return {"url": doc.get("url", ""), "count": len(doc.get("entries", [])), "last_ok": doc.get("last_ok"), "error": doc.get("error", "")}
+
+@api.put("/form-link")
+async def set_form_link(body: FormLink, user: dict = Depends(require_role("admin"))):
+    """Connect a sheet, or disconnect it with an empty link. A sheet that cannot be read is not saved."""
+    url = body.url.strip()
+    async with form_lock:
+        if url:
+            try:
+                sheet_id, gid = google_form.parse_sheet_url(url)
+                entries = google_form.parse_entries(await asyncio.to_thread(google_form.download, sheet_id, gid))
+            except google_form.SheetError as e:
+                raise HTTPException(status_code=400, detail=str(e))
+            await db.settings.replace_one({"id": "google_form"}, {
+                "id": "google_form", "url": url, "sheet_id": sheet_id, "gid": gid, "entries": entries,
+                "last_ok": datetime.now(timezone.utc).isoformat(), "error": "",
+            }, upsert=True)
+        else:
+            await db.settings.delete_one({"id": "google_form"})
+    await broadcast_update("form")
+    return await get_form_link(user)
+
+
 # ============= Public State =============
 # This endpoint needs no login, so list only what the display and judge pages show.
 # Never add incharge_name or mobile here.
@@ -664,6 +750,9 @@ _fastapi.include_router(api)
 
 @_fastapi.on_event("shutdown")
 async def shutdown():
+    task = getattr(_fastapi.state, "form_task", None)
+    if task:
+        task.cancel()
     client.close()
 
 # Wrap with socketio ASGI app so uvicorn can serve both

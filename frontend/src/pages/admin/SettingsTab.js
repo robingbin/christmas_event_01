@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import FormLinkCard from "./FormLinkCard";
 import { toast } from "sonner";
 import { Save, Download, RotateCcw, Image as ImageIcon } from "lucide-react";
 
@@ -93,6 +94,8 @@ export default function SettingsTab({ onReset }) {
         </form>
       </Card>
 
+      <FormLinkCard />
+
       {/* Event title & branding */}
       <Card className="p-4 sm:p-6 bg-white border-gold/20 shadow-md">
         <h2 className="font-serif text-2xl text-evergreen font-bold mb-4">Event Branding</h2>
@@ -141,7 +144,7 @@ export default function SettingsTab({ onReset }) {
         <div className="pt-6 border-t border-cranberry/20">
           <h2 className="font-serif text-2xl text-cranberry font-bold mb-2">Danger Zone</h2>
           <p className="text-sm text-evergreen/60 mb-4">
-            Starts a new event. All registrations, waiting list, and completed list will be cleared. Token numbers reset to 001. Users, categories and settings are kept.
+            Starts a new event. All registrations, waiting list, and completed list will be cleared. Token numbers reset to 001. Users, categories, settings and the Google Form list are kept.
           </p>
           <Button onClick={() => setConfirmReset(true)} variant="outline" className="w-full border-cranberry text-cranberry hover:bg-cranberry/10" data-testid="settings-reset-btn">
             <RotateCcw className="w-4 h-4 mr-2" /> Start New Event

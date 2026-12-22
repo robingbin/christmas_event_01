@@ -8,9 +8,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import RegistrationsTab from "./admin/RegistrationsTab";
 import QueueTab from "./admin/QueueTab";
 import CategoriesTab from "./admin/CategoriesTab";
+import TokenCardsTab from "./admin/TokenCardsTab";
 import UsersTab from "./admin/UsersTab";
 import SettingsTab from "./admin/SettingsTab";
-import { Users, ListOrdered, FolderKanban, UserCog, Settings2, LayoutDashboard } from "lucide-react";
+import { Users, ListOrdered, FolderKanban, UserCog, Settings2, LayoutDashboard, Ticket } from "lucide-react";
 import { toast } from "sonner";
 
 function StatCard({ label, value, color, testId }) {
@@ -60,6 +61,9 @@ export default function AdminDashboard() {
               <TabsTrigger value="categories" data-testid="tab-categories" className="data-[state=active]:bg-evergreen data-[state=active]:text-cream gap-2">
                 <FolderKanban className="w-4 h-4" /> Categories
               </TabsTrigger>
+              <TabsTrigger value="cards" data-testid="tab-cards" className="data-[state=active]:bg-evergreen data-[state=active]:text-cream gap-2">
+                <Ticket className="w-4 h-4" /> Token Cards
+              </TabsTrigger>
               <TabsTrigger value="users" data-testid="tab-users" className="data-[state=active]:bg-evergreen data-[state=active]:text-cream gap-2">
                 <UserCog className="w-4 h-4" /> Users
               </TabsTrigger>
@@ -71,6 +75,7 @@ export default function AdminDashboard() {
             <TabsContent value="overview"><RegistrationsTab /></TabsContent>
             <TabsContent value="queue"><QueueTab /></TabsContent>
             <TabsContent value="categories"><CategoriesTab /></TabsContent>
+            <TabsContent value="cards"><TokenCardsTab /></TabsContent>
             <TabsContent value="users"><UsersTab /></TabsContent>
             <TabsContent value="settings"><SettingsTab onReset={load} /></TabsContent>
           </Tabs>

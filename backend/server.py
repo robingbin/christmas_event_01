@@ -140,6 +140,10 @@ class RegistrationUpdate(BaseModel):
 class ReorderRequest(BaseModel):
     ids: List[str]  # ordered list of registration ids
 
+class ArrangeRequest(BaseModel):
+    category_ids: List[str]  # categories in the order they should perform
+    keep_first: bool = True  # leave the team on stage where it is
+
 class SettingsUpdate(BaseModel):
     event_title: Optional[str] = None
     logo_url: Optional[str] = None
@@ -551,6 +555,25 @@ async def reorder_waiting(body: ReorderRequest, _: dict = Depends(require_role("
                 {"$set": {"queue_position": i}}
             )
         await _compact_waiting()  # someone may have been added or completed meanwhile
+    await broadcast_update("registration")
+    return {"ok": True}
+
+@api.post("/registrations/reorder/by-category")
+async def arrange_by_category(body: ArrangeRequest, _: dict = Depends(require_role("admin"))):
+    """Groups the queue by category. Teams keep their present order inside each category."""
+    async with queue_lock:
+        # Remembered, so arranging again after late arrivals uses the same order
+        for i, cid in enumerate(body.category_ids):
+            await db.categories.update_one({"id": cid}, {"$set": {"display_order": i + 1}})
+        rank = {cid: i for i, cid in enumerate(body.category_ids)}
+        waiting = await db.registrations.find(
+            {"status": "waiting"}, {"_id": 0, "id": 1, "category_id": 1}
+        ).sort("queue_position", 1).to_list(10000)
+        first = waiting[:1] if body.keep_first else []
+        rest = sorted(waiting[len(first):], key=lambda r: rank.get(r["category_id"], len(rank)))
+        for i, r in enumerate(first + rest):
+            await db.registrations.update_one({"id": r["id"]}, {"$set": {"queue_position": i}})
+    await broadcast_update("category")
     await broadcast_update("registration")
     return {"ok": True}
 

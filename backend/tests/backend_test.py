@@ -264,6 +264,56 @@ class TestRegistrationFlow:
                           headers=_hdr(reg_token), timeout=15)
         assert r.status_code == 403
 
+    def test_arrange_by_category(self, admin_token, reg_token, judge_token):
+        h = _hdr(admin_token)
+        cats = requests.get(f"{API}/categories", timeout=15).json()
+        by = {c["prefix"]: c["id"] for c in cats}
+        extra = []
+        for prefix in ("GSC", "KAS", "GSC", "KAJ"):
+            r = requests.post(f"{API}/registrations", headers=h, timeout=15, json={
+                "church_name": "Arrange Test", "category_id": by[prefix], "incharge_name": "Nobody", "mobile": "0000000000"})
+            assert r.status_code == 200, r.text
+            extra.append(r.json()["id"])
+
+        def queue():
+            regs = requests.get(f"{API}/registrations", headers=h, timeout=15).json()
+            w = sorted((x for x in regs if x["status"] == "waiting"), key=lambda x: x["queue_position"])
+            assert [x["queue_position"] for x in w] == list(range(len(w)))
+            return [x["token"] for x in w]
+
+        def arrange(prefixes, keep, token=admin_token):
+            ids = [by[p] for p in prefixes] + [c["id"] for c in cats if c["prefix"] not in prefixes]
+            return requests.post(f"{API}/registrations/reorder/by-category", headers=_hdr(token), timeout=15,
+                                 json={"category_ids": ids, "keep_first": keep}).status_code
+
+        try:
+            for other in (reg_token, judge_token):
+                assert arrange(["GSC"], True, other) == 403
+            before = queue()
+            assert before[0].startswith("KAJ")
+
+            def grouped(tokens, order):
+                return [t for p in order for t in tokens if t.startswith(p + "-")]
+
+            # The team on stage stays; everyone else is grouped
+            assert arrange(["GSC", "KAS", "KAJ"], True) == 200
+            assert queue() == before[:1] + grouped(before[1:], ["GSC", "KAS", "KAJ"])
+            # Before the event the first team moves as well
+            now = queue()
+            assert arrange(["KAS", "GSC", "KAJ"], False) == 200
+            assert queue() == grouped(now, ["KAS", "GSC", "KAJ"])
+            # The chosen order is remembered
+            after = [c["prefix"] for c in requests.get(f"{API}/categories", timeout=15).json()]
+            assert after[:3] == ["KAS", "GSC", "KAJ"]
+        finally:
+            for rid in extra:
+                requests.delete(f"{API}/registrations/{rid}", headers=h, timeout=15)
+            requests.post(f"{API}/registrations/reorder/by-category", headers=h, timeout=15,
+                          json={"category_ids": [c["id"] for c in cats], "keep_first": False})
+            regs = requests.get(f"{API}/registrations", headers=h, timeout=15).json()
+            w = sorted((x for x in regs if x["status"] == "waiting"), key=lambda x: x["token"])
+            requests.post(f"{API}/registrations/reorder/waiting", headers=h, timeout=15, json={"ids": [x["id"] for x in w]})
+
     def test_delete_registration_compacts_queue(self, admin_token):
         # Delete current position-0 (KAJ-001)
         s = requests.get(f"{API}/public/state", timeout=15).json()

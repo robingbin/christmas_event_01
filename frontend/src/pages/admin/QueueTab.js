@@ -3,11 +3,12 @@ import api, { apiErrorMessage } from "@/lib/api";
 import { useLive } from "@/lib/useLive";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import ArrangeDialog from "./ArrangeDialog";
 import { toast } from "sonner";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Crown, ChevronRight, ChevronsUp, Undo2 } from "lucide-react";
+import { GripVertical, Crown, ChevronRight, ChevronsUp, Undo2, FolderKanban } from "lucide-react";
 
 function SortableRow({ id, position, item, disabled, action, done = false }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id, disabled });
@@ -45,6 +46,7 @@ export default function QueueTab() {
   const [waiting, setWaiting] = useState([]);
   const [completed, setCompleted] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [arranging, setArranging] = useState(false);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
   const load = async () => {
@@ -118,6 +120,12 @@ export default function QueueTab() {
           <span className="ml-auto text-sm text-evergreen/60">Drag to reorder</span>
         </div>
         <p className="text-xs text-evergreen/60 mb-4">Position 1 → Now Performing, Position 2 → Next</p>
+        {waiting.length > 1 && (
+          <Button variant="outline" disabled={saving} onClick={() => setArranging(true)} className="w-full mb-4 border-evergreen text-evergreen" data-testid="queue-arrange-btn">
+            <FolderKanban className="w-4 h-4 mr-2" /> Arrange by category
+          </Button>
+        )}
+        {arranging && <ArrangeDialog waiting={waiting} started={completed.length > 0} onClose={() => setArranging(false)} />}
         {waiting.length === 0 ? (
           <div className="text-evergreen/50 italic text-center py-12">Queue is empty</div>
         ) : (

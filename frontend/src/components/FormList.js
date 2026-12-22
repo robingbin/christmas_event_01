@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import api, { apiErrorMessage } from "@/lib/api";
-import { tidy, cleanMobile, isMobile, findDuplicate } from "@/lib/registration";
+import { tidy, cleanMobile, isMobile, findDuplicate, churchNames } from "@/lib/registration";
+import ChurchInput from "@/components/ChurchInput";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -213,7 +214,7 @@ export default function FormList({ list, setList, registrations, categories, onR
             <form onSubmit={giveToken} className="space-y-3">
               <div>
                 <Label htmlFor="fa-church" className="text-evergreen">Church / team name (shown on the display)</Label>
-                <Input id="fa-church" value={arriving.church_name} onChange={(e) => setArriving({ ...arriving, church_name: e.target.value })} required className="bg-white" data-testid="form-arrive-church" />
+                <ChurchInput id="fa-church" value={arriving.church_name} onChange={(church_name) => setArriving({ ...arriving, church_name })} extraNames={churchNames(registrations)} required className="bg-white" data-testid="form-arrive-church" />
               </div>
               <div>
                 <Label className="text-evergreen">Category</Label>

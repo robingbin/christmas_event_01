@@ -1,7 +1,8 @@
 import { useState } from "react";
 import api, { apiErrorMessage } from "@/lib/api";
 import { useLive } from "@/lib/useLive";
-import { tidy, cleanMobile, isMobile, findDuplicate } from "@/lib/registration";
+import { tidy, cleanMobile, isMobile, findDuplicate, churchNames } from "@/lib/registration";
+import ChurchInput from "@/components/ChurchInput";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -197,7 +198,7 @@ export default function RegistrationsTab() {
           <div className="space-y-3">
             <div>
               <Label className="text-evergreen">Church Name</Label>
-              <Input value={form.church_name} onChange={(e) => setForm({ ...form, church_name: e.target.value })} data-testid="admin-reg-add-church-input" />
+              <ChurchInput value={form.church_name} onChange={(church_name) => setForm({ ...form, church_name })} extraNames={churchNames(regs)} data-testid="admin-reg-add-church-input" />
             </div>
             <div>
               <Label className="text-evergreen">Category</Label>
@@ -233,7 +234,7 @@ export default function RegistrationsTab() {
           <DialogHeader><DialogTitle className="text-evergreen font-serif">Edit Registration</DialogTitle></DialogHeader>
           {editing && (
             <div className="space-y-3">
-              <div><Label className="text-evergreen">Church</Label><Input value={editing.church_name} onChange={(e) => setEditing({ ...editing, church_name: e.target.value })} /></div>
+              <div><Label className="text-evergreen">Church</Label><ChurchInput value={editing.church_name} onChange={(church_name) => setEditing({ ...editing, church_name })} extraNames={churchNames(regs)} data-testid="admin-reg-edit-church-input" /></div>
               <div>
                 <Label className="text-evergreen">Category</Label>
                 <Select value={editing.category_id} onValueChange={(v) => setEditing({ ...editing, category_id: v })}>

@@ -3,6 +3,7 @@ import api, { apiErrorMessage } from "@/lib/api";
 import { useLive } from "@/lib/useLive";
 import { printSlip } from "@/lib/printSlip";
 import { tidy, cleanMobile, isMobile, findDuplicate, churchNames } from "@/lib/registration";
+import ChurchInput from "@/components/ChurchInput";
 import FormList from "@/components/FormList";
 import TopBar from "@/components/TopBar";
 import SnowLayer from "@/components/SnowLayer";
@@ -125,19 +126,15 @@ export default function RegistrationPage() {
               <form onSubmit={onSubmit} className="space-y-4">
                 <div className="space-y-1.5">
                   <Label className="text-evergreen">Church Name</Label>
-                  <Input
+                  <ChurchInput
                     data-testid="reg-church-input"
-                    list="church-names"
-                    autoComplete="off"
                     value={form.church_name}
-                    onChange={(e) => setForm({ ...form, church_name: e.target.value })}
+                    onChange={(church_name) => setForm({ ...form, church_name })}
+                    extraNames={churchNames(registrations)}
                     required
-                    placeholder="e.g., St. Peter's Church"
+                    placeholder="Type 2 letters, e.g. Chotha"
                     className="bg-white border-evergreen/20"
                   />
-                  <datalist id="church-names">
-                    {churchNames(registrations).map((n) => <option key={n} value={n} />)}
-                  </datalist>
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-evergreen">Category</Label>
@@ -299,7 +296,7 @@ export default function RegistrationPage() {
             <div className="space-y-3">
               <div>
                 <Label className="text-evergreen">Church Name</Label>
-                <Input value={editing.church_name} onChange={(e) => setEditing({ ...editing, church_name: e.target.value })} data-testid="reg-edit-church-input" />
+                <ChurchInput value={editing.church_name} onChange={(church_name) => setEditing({ ...editing, church_name })} extraNames={churchNames(registrations)} data-testid="reg-edit-church-input" />
               </div>
               <div>
                 <Label className="text-evergreen">Category</Label>

@@ -4,8 +4,8 @@ import { useLive } from "@/lib/useLive";
 import { unlockSound, playChime } from "@/lib/chime";
 import LiveBadge from "@/components/LiveBadge";
 import SnowLayer from "@/components/SnowLayer";
-import { SantaSleigh, SleighRide, StringLights } from "@/components/ChristmasFun";
-import { Users, Hourglass, CheckCircle2, Clock, Star, PartyPopper, Sparkles, Megaphone, Volume2, VolumeX, Maximize } from "lucide-react";
+import { StringLights } from "@/components/ChristmasFun";
+import { Users, Hourglass, CheckCircle2, Clock, Star, Megaphone, Volume2, VolumeX, Maximize } from "lucide-react";
 
 /* ================= Palette ================= */
 const C = {
@@ -118,16 +118,17 @@ const smallChurchSize = (name) =>
   name.length > 45 ? "tv:text-[min(1.2vw,2vh)]" : name.length > 20 ? "tv:text-[min(1.5vw,2.5vh)]" : "tv:text-[min(1.9vw,3.2vh)]";
 const smallCategorySize = (name) => (name.length > 22 ? "tv:text-[min(1.1vw,1.8vh)]" : "tv:text-[min(1.5vw,2.4vh)]");
 
-function NowCard({ reg }) {
+function NowCard({ reg, welcome }) {
   return (
     <div
-      className="rounded-[18px] overflow-hidden card-red-glow animate-slide-in bg-white flex-shrink-0 flex flex-col tv:flex-[1.45] tv:min-h-0"
+      className={`relative isolate rounded-[18px] overflow-hidden card-red-glow animate-slide-in bg-white flex-shrink-0 flex flex-col tv:flex-[1.45] tv:min-h-0 ${welcome ? "stage-glow" : ""}`}
+      key={welcome || "card"}
       style={{ border: `3px solid ${C.red}` }}
       data-testid="public-now-performing-card"
     >
       {/* Dark red header */}
       <div
-        className="py-3 md:py-4 tv:py-[1.2vh] text-center flex-shrink-0"
+        className="relative z-[1] py-3 md:py-4 tv:py-[1.2vh] text-center flex-shrink-0"
         style={{ background: `linear-gradient(180deg, ${C.red} 0%, ${C.darkRed} 100%)` }}
       >
         <h2
@@ -138,17 +139,19 @@ function NowCard({ reg }) {
         </h2>
       </div>
       {/* Body */}
-      <Fit className="bg-white px-4 md:px-8 lg:px-10 py-6 md:py-9 tv:py-[1vh] text-center md:min-h-[320px] tv:min-h-0 flex-1">
+      {welcome > 0 && <StageWelcome />}
+      <Fit className="relative z-[1] px-4 md:px-8 lg:px-10 py-6 md:py-9 tv:py-[1vh] text-center md:min-h-[320px] tv:min-h-0 flex-1">
         {reg ? (
           <>
             <div
-              className={`font-poppins leading-[0.9] tracking-tight whitespace-nowrap mx-auto max-w-full text-[clamp(2.75rem,16vw,7.5rem)] md:text-[clamp(2.75rem,8.5vw,7.5rem)] ${reg.token.length > 8 ? "tv:text-[min(6.5vw,11vh)]" : "tv:text-[min(9vw,14.5vh)]"}`}
+              className={`token-reveal font-poppins leading-[0.9] tracking-tight whitespace-nowrap mx-auto max-w-full text-[clamp(2.75rem,16vw,7.5rem)] md:text-[clamp(2.75rem,8.5vw,7.5rem)] ${reg.token.length > 8 ? "tv:text-[min(6.5vw,11vh)]" : "tv:text-[min(9vw,14.5vh)]"}`}
               style={{
                 fontWeight: 900,
                 color: C.red,
                 textShadow: `2px 2px 0 rgba(212,175,55,0.18)`,
               }}
               data-testid="public-now-performing-token"
+              key={reg.id}
             >
               {reg.token}
             </div>
@@ -369,7 +372,7 @@ function StatsBar({ total, waiting, completed }) {
   );
 
   const Item = ({ icon: Icon, iconBg, label, value, testId, isTime = false }) => (
-    <div className="flex items-center gap-2 sm:gap-3 lg:gap-4 justify-start sm:justify-center min-w-0" data-testid={testId}>
+    <div className="flex items-center gap-2 sm:gap-3 lg:gap-4 justify-start md:justify-center min-w-0" data-testid={testId}>
       <div
         className="w-[clamp(2rem,10vw,2.5rem)] h-[clamp(2rem,10vw,2.5rem)] sm:w-12 sm:h-12 lg:w-14 lg:h-14 tv:w-[6vh] tv:h-[6vh] rounded-full flex items-center justify-center flex-shrink-0"
         style={{
@@ -405,8 +408,7 @@ function StatsBar({ total, waiting, completed }) {
         backdropFilter: "blur(8px)",
       }}
     >
-      <SleighRide />
-      <div className="relative grid grid-cols-[auto_auto] justify-around sm:justify-stretch sm:grid-cols-2 md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1.3fr] gap-4 lg:gap-5 items-center">
+      <div className="relative grid grid-cols-[auto_auto] justify-around md:justify-stretch md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1.3fr] gap-4 lg:gap-5 items-center">
         <Item icon={Users} iconBg={`linear-gradient(135deg, ${C.red}, ${C.darkRed})`} label="Total" value={total} testId="stat-total-live" />
         <Divider />
         <Item icon={Hourglass} iconBg={`linear-gradient(135deg, #3B82F6, ${C.royalBlue})`} label="Waiting" value={waiting} testId="stat-waiting-live" />
@@ -419,63 +421,23 @@ function StatsBar({ total, waiting, completed }) {
   );
 }
 
-/* ================= Celebration Overlay (fires when Now Performing changes) ================= */
-function CelebrationOverlay() {
-  const colors = ["#B71C1C", "#D4AF37", "#FFD54F", "#FFFFFF", "#14532D", "#0D47A1", "#8E1414"];
-  // Generate confetti pieces once
-  const pieces = Array.from({ length: 90 }, (_, i) => {
-    const left = Math.random() * 100;
-    const delay = Math.random() * 0.6;
-    const dur = 2.2 + Math.random() * 1.6;
-    const drift = (Math.random() - 0.5) * 300;
-    const color = colors[i % colors.length];
-    const w = 8 + Math.random() * 8;
-    const h = 12 + Math.random() * 10;
-    const rot = Math.random() * 360;
-    return { left, delay, dur, drift, color, w, h, rot, i };
-  });
+/* ================= New team on stage: a short golden welcome inside the Now Performing card ================= */
+const SPARKS = Array.from({ length: 20 }, (_, i) => {
+  const angle = (i / 20) * Math.PI * 2 + (i % 2) * 0.15;
+  const reach = [1, 0.7, 0.85, 0.55][i % 4];
+  return { x: Math.cos(angle) * 46 * reach, y: Math.sin(angle) * 40 * reach, size: [1.6, 1, 1.3, 0.8][i % 4], delay: (i % 5) * 0.06 };
+});
 
+function StageWelcome() {
   return (
-    <div className="pointer-events-none fixed inset-0 z-[60] overflow-hidden" data-testid="celebration-overlay">
-      {/* Dimmed radial glow behind */}
-      <div className="absolute inset-0" style={{ background: "radial-gradient(circle at 50% 45%, rgba(212,175,55,0.25) 0%, rgba(0,0,0,0.35) 55%, transparent 100%)" }} />
-
-      {/* Confetti pieces */}
-      {pieces.map((p) => (
-        <div
-          key={p.i}
-          className="confetti-piece"
-          style={{
-            left: `${p.left}%`,
-            width: `${p.w}px`,
-            height: `${p.h}px`,
-            background: p.color,
-            transform: `rotate(${p.rot}deg)`,
-            animationDelay: `${p.delay}s`,
-            animationDuration: `${p.dur}s`,
-            "--confetti-x": `${p.drift}px`,
-          }}
-        />
+    <div className="stage-welcome" aria-hidden="true" data-testid="stage-welcome">
+      <div className="stage-shine" />
+      {SPARKS.map((p, i) => (
+        <svg key={i} viewBox="0 0 24 24" className="stage-spark"
+          style={{ "--to-x": `${(p.x * 0.45).toFixed(1)}vw`, "--to-y": `${(p.y * 0.55).toFixed(1)}vh`, "--size": p.size, animationDelay: `${p.delay}s` }}>
+          <path d="M12 0 C13 8 16 11 24 12 C16 13 13 16 12 24 C11 16 8 13 0 12 C8 11 11 8 12 0Z" fill={i % 3 === 2 ? "#E53935" : "#D4AF37"} />
+        </svg>
       ))}
-
-      <div className="sleigh-fly"><SantaSleigh className="w-full" /></div>
-
-      {/* Pulsing rings */}
-      <div className="absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2">
-        <div className="celebration-ring rounded-full border-4" style={{ width: 220, height: 220, borderColor: "#D4AF37", boxShadow: "0 0 40px rgba(212,175,55,0.6)" }} />
-      </div>
-      <div className="absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2" style={{ animationDelay: "0.3s" }}>
-        <div className="celebration-ring rounded-full border-4" style={{ width: 220, height: 220, borderColor: "#B71C1C", boxShadow: "0 0 30px rgba(183,28,28,0.5)", animationDelay: "0.3s" }} />
-      </div>
-
-      {/* Central burst — icons only, no text */}
-      <div className="absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2 text-center celebration-burst">
-        <div className="flex items-center justify-center gap-4 md:gap-6">
-          <PartyPopper className="w-16 h-16 md:w-24 md:h-24 text-gold" fill="#FFD54F" style={{ filter: "drop-shadow(0 0 20px rgba(255,213,79,0.9))" }} />
-          <Sparkles className="w-14 h-14 md:w-20 md:h-20 text-white" style={{ filter: "drop-shadow(0 0 20px rgba(255,255,255,0.9))" }} />
-          <PartyPopper className="w-16 h-16 md:w-24 md:h-24 text-cranberry" fill="#B71C1C" style={{ filter: "drop-shadow(0 0 20px rgba(183,28,28,0.8))" }} />
-        </div>
-      </div>
     </div>
   );
 }
@@ -524,7 +486,7 @@ function ScreenControls({ sound, onToggleSound }) {
 
 export default function PublicDisplay() {
   const [state, setState] = useState(null); // null until the first answer arrives
-  const [celebrating, setCelebrating] = useState(false);
+  const [welcome, setWelcome] = useState(0); // goes up each time a new team comes on stage
   const [sound, setSound] = useState(false);
   const previous = useRef(null);
 
@@ -540,21 +502,15 @@ export default function PublicDisplay() {
     return () => document.body.classList.remove("public-display");
   }, []);
 
-  // Confetti when the team on stage finishes; a chime whenever a different team is called
+  // A short golden welcome and a chime whenever a different team comes on stage
   useEffect(() => {
     if (!state) return;
     const before = previous.current;
     previous.current = state;
     if (!before || before.now?.id === state.now?.id) return;
-    if (before.now && state.completed.some((r) => r.id === before.now.id)) setCelebrating(true);
+    if (state.now) setWelcome((n) => n + 1);
     if (state.now && sound) playChime();
   }, [state, sound]);
-
-  useEffect(() => {
-    if (!celebrating) return;
-    const t = setTimeout(() => setCelebrating(false), 3800);
-    return () => clearTimeout(t);
-  }, [celebrating]);
 
   const toggleSound = async () => {
     if (sound) { setSound(false); return; }
@@ -570,9 +526,6 @@ export default function PublicDisplay() {
       style={settings.banner_url ? { backgroundImage: `url(${JSON.stringify(settings.banner_url)})` } : undefined}
     >
       <SnowLayer count={110} color="#FFFFFF" />
-
-      {/* Celebration overlay — renders when Now Performing changes */}
-      {celebrating && <CelebrationOverlay />}
 
       {/* Twinkling background stars */}
       <Star className="bg-star w-4 h-4" style={{ top: "18%", left: "38%", animationDelay: "0s" }} fill="currentColor" />
@@ -602,7 +555,7 @@ export default function PublicDisplay() {
         <div className="flex flex-col lg:flex-row tv:flex-row gap-5 md:gap-6 lg:gap-8 tv:gap-[1.2vw] flex-1 lg:mx-auto lg:max-w-[1600px] tv:max-w-none w-full items-stretch tv:min-h-0">
           {/* Left column: Now + Next/Upcoming */}
           <div className="flex flex-col gap-5 md:gap-6 tv:gap-[1.4vh] min-w-0 lg:flex-[1.2] tv:flex-1 tv:min-h-0">
-            <NowCard reg={now} />
+            <NowCard reg={now} welcome={welcome} />
             <NextUpcomingCard next={next} upcoming={waiting[0] || null} />
           </div>
 

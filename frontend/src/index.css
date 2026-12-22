@@ -171,73 +171,41 @@ code {
 .font-script { font-family: 'Great Vibes', 'Playfair Display', cursive; }
 
 /* ============ Christmas animations ============ */
-/* Confetti falling for celebration overlay */
-@keyframes confetti-fall {
-    0%   { transform: translate3d(0, -60px, 0) rotate(0deg); opacity: 0; }
-    10%  { opacity: 1; }
-    90%  { opacity: 1; }
-    100% { transform: translate3d(var(--confetti-x, 0), 110vh, 0) rotate(720deg); opacity: 0; }
+/* A new team on stage: the card glows, light sweeps across it, golden stars burst from the token, and the token pops in.
+   Everything stays inside the Now Performing card and behind its text. */
+.stage-welcome { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.stage-shine {
+    position: absolute; top: -20%; bottom: -20%; left: 0; width: 35%;
+    background: linear-gradient(100deg, transparent, rgba(255, 213, 79, 0.45), rgba(255, 236, 170, 0.95), rgba(255, 213, 79, 0.45), transparent);
+    transform: translate3d(-120%, 0, 0) skewX(-18deg);
+    animation: stage-shine 1.6s ease-in-out 0.15s both;
 }
-.confetti-piece {
-    position: absolute;
-    top: -60px;
-    width: 10px;
-    height: 16px;
-    border-radius: 2px;
-    animation-name: confetti-fall;
-    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
-    animation-iteration-count: 1;
-    animation-fill-mode: forwards;
-    will-change: transform, opacity;
+@keyframes stage-shine { to { transform: translate3d(420%, 0, 0) skewX(-18deg); } }
+.stage-spark {
+    position: absolute; left: 50%; top: 42%;
+    width: calc(clamp(18px, 3.4vh, 64px) * var(--size)); height: auto;
+    transform: translate(-50%, -50%) scale(0);
+    filter: drop-shadow(0 0 8px rgba(255, 213, 79, 0.95));
+    animation: stage-spark 2.2s cubic-bezier(0.15, 0.7, 0.3, 1) both;
 }
-@keyframes celebration-burst {
-    0%   { transform: scale(0.2); opacity: 0; filter: blur(6px); }
-    30%  { transform: scale(1.15); opacity: 1; filter: blur(0); }
-    70%  { transform: scale(1); opacity: 1; }
-    100% { transform: scale(1.4); opacity: 0; }
+@keyframes stage-spark {
+    0%   { transform: translate(-50%, -50%) scale(0) rotate(0deg); opacity: 0; }
+    20%  { opacity: 1; }
+    60%  { transform: translate(calc(-50% + var(--to-x) * 0.9), calc(-50% + var(--to-y) * 0.9)) scale(1) rotate(90deg); opacity: 1; }
+    100% { transform: translate(calc(-50% + var(--to-x)), calc(-50% + var(--to-y))) scale(0.2) rotate(180deg); opacity: 0; }
 }
-.celebration-burst {
-    animation: celebration-burst 2.2s ease-out forwards;
-    will-change: transform, opacity;
+.stage-glow { animation: stage-glow 2.4s ease-out both; }
+@keyframes stage-glow {
+    0%, 100% { box-shadow: 0 0 30px rgba(183, 28, 28, 0.35); }
+    25%      { box-shadow: 0 0 0 6px rgba(212, 175, 55, 0.9), 0 0 70px 18px rgba(255, 213, 79, 0.75); }
+    60%      { box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.6), 0 0 40px 8px rgba(255, 213, 79, 0.4); }
 }
-@keyframes ring-pulse {
-    0%   { transform: scale(0.4); opacity: 0.9; }
-    100% { transform: scale(2.8); opacity: 0; }
+.token-reveal { animation: token-reveal 1.1s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+@keyframes token-reveal {
+    0%   { transform: scale(0.6); opacity: 0; filter: blur(6px); }
+    45%  { transform: scale(1.08); opacity: 1; filter: blur(0); text-shadow: 0 0 28px rgba(255, 213, 79, 0.95); }
+    100% { transform: scale(1); }
 }
-.celebration-ring {
-    animation: ring-pulse 2.4s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
-    will-change: transform, opacity;
-}
-
-/* Santa's sleigh: crosses its strip in about 12 seconds, then rests.
-   The strip-wide box and the sleigh move together, so any sleigh width starts and ends just out of sight. */
-@keyframes ride-strip { 0% { transform: translate3d(0, 0, 0); } 35%, 100% { transform: translate3d(100%, 0, 0); } }
-@keyframes ride-own-width { 0% { transform: translate3d(-100%, 0, 0); } 35%, 100% { transform: translate3d(0, 0, 0); } }
-.sleigh-ride { position: absolute; inset: 4% 0; pointer-events: none; animation: ride-strip 35s linear 2s infinite both; }
-.sleigh-ride svg { position: absolute; left: 0; top: 0; height: 100%; width: auto; max-width: none; animation: ride-own-width 35s linear 2s infinite both; }
-@media (max-width: 767px) { .sleigh-ride { inset: 25% 0; } }
-/* When a team finishes, a big Santa flies past with the confetti */
-@keyframes sleigh-fly {
-    from { transform: translate3d(-100%, 6vh, 0) rotate(-5deg); }
-    to   { transform: translate3d(100vw, -12vh, 0) rotate(-5deg); }
-}
-.sleigh-fly {
-    position: absolute;
-    top: 64%;
-    left: 0;
-    width: clamp(300px, 48vw, 1400px);
-    transform: translate3d(-100%, 0, 0);
-    animation: sleigh-fly 3.6s linear both;
-    will-change: transform;
-}
-@keyframes reindeer-run { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-4px); } }
-.reindeer-run { animation: reindeer-run 0.7s ease-in-out infinite; }
-@keyframes leg-kick { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(16deg); } }
-.reindeer-leg-front, .reindeer-leg-back { transform-box: fill-box; animation: leg-kick 0.7s ease-in-out infinite; }
-.reindeer-leg-front { transform-origin: 0 0; }
-.reindeer-leg-back { transform-origin: 100% 0; animation-direction: reverse; }
-@keyframes santa-wave { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(14deg); } }
-.santa-wave { transform-origin: 72px 50px; animation: santa-wave 0.9s ease-in-out infinite; }
 
 /* String lights under the title */
 .string-lights {
@@ -260,7 +228,8 @@ code {
 @keyframes bulb-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
 @media (max-width: 767px) { .string-lights span:nth-child(n+17) { display: none; } }
 @media (prefers-reduced-motion: reduce) {
-    .sleigh-ride, .sleigh-fly { display: none; }
+    .stage-welcome { display: none; }
+    .stage-glow, .token-reveal { animation: none; }
     .string-lights span { animation: none; }
 }
 

@@ -18,7 +18,9 @@ export default function ArrangeDialog({ waiting, started, onClose }) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const count = (c) => waiting.filter((r) => r.category_id === c.id).length;
-  const shown = (cats || []).filter((c) => c.active || count(c) > 0);
+  // Only categories turned on in the Categories tab; teams of a turned-off category go last
+  const shown = (cats || []).filter((c) => c.active);
+  const offTeams = cats ? waiting.filter((r) => !shown.some((c) => c.id === r.category_id)).length : 0;
 
   const move = (i, by) => {
     const next = [...shown];
@@ -65,6 +67,11 @@ export default function ArrangeDialog({ waiting, started, onClose }) {
             </li>
           ))}
         </ol>
+        {offTeams > 0 && (
+          <p className="text-xs text-cranberry" data-testid="arrange-off-note">
+            {offTeams} waiting {offTeams === 1 ? "team is" : "teams are"} in a category that is turned off. They will go last.
+          </p>
+        )}
         {waiting[0] && (
           <div className="flex items-start gap-3">
             <Switch id="arrange-keep" checked={keepFirst} onCheckedChange={setKeepFirst} data-testid="arrange-keep-switch" />

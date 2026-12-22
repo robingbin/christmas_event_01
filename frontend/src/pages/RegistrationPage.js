@@ -41,6 +41,7 @@ export default function RegistrationPage() {
       setCategories(cats.data.filter((c) => c.active));
       setRegistrations(regs.data);
       setFormList(signUps.data);
+      toast.dismiss("load-error"); // the connection is back: clear the old warning
     } catch (e) { toast.error(apiErrorMessage(e), { id: "load-error" }); }
   };
 

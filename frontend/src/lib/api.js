@@ -33,9 +33,15 @@ api.interceptors.response.use(
   }
 );
 
+// Shown when the server can't be reached (Wi-Fi drop, app restarting).
+export const OFFLINE_MESSAGE = "இணைப்பு இல்லை. சில நொடிகள் காத்திருந்து மீண்டும் முயற்சிக்கவும்.";
+
 export function apiErrorMessage(err) {
+  const status = err?.response?.status;
+  // No answer at all, or the gateway answered for a server that is down
+  if ((err?.isAxiosError && !err.response) || [502, 503, 504].includes(status)) return OFFLINE_MESSAGE;
   const d = err?.response?.data?.detail;
-  if (!d) return err?.message || "Something went wrong";
+  if (!d) return status >= 500 ? "ஏதோ தவறு நடந்தது. மீண்டும் முயற்சிக்கவும்." : err?.message || "Something went wrong";
   if (typeof d === "string") return d;
   if (Array.isArray(d)) return d.map((e) => e?.msg || JSON.stringify(e)).join(", ");
   return typeof d === "object" ? JSON.stringify(d) : String(d);

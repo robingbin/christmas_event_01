@@ -154,7 +154,7 @@ export default function RegistrationsTab() {
               {filtered.map((r) => (
                 <TableRow key={r.id} className="hover:bg-gold/5">
                   <TableCell className="font-serif font-bold text-cranberry whitespace-nowrap">{r.token}</TableCell>
-                  <TableCell className="cell-wide">{r.church_name}</TableCell>
+                  <TableCell className="cell-wide">{r.church_name}{r.source === "gate" && <span className="ml-2 text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-evergreen/10 text-evergreen align-middle" title="Registered by the team at the gate QR">Gate</span>}</TableCell>
                   <TableCell className="text-sm">{r.category_name}</TableCell>
                   <TableCell className="text-sm">{r.incharge_name}</TableCell>
                   <TableCell className="text-sm">{r.mobile}</TableCell>

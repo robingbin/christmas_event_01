@@ -296,3 +296,20 @@ code {
     .stack-table td[colspan] { flex-basis: 100%; padding: 2rem 0; font-size: 0.875rem; }
     .compact-table th, .compact-table td { padding: 8px 5px; }
 }
+
+/* Gate QR screen and the team's phone page: maroon and gold, from the event banner */
+.qr-theme-bg {
+    background-color: #2A0505;
+    background-image:
+        radial-gradient(ellipse at center, transparent 35%, rgba(25,2,2,0.6) 100%),
+        linear-gradient(rgba(35,4,4,0.58), rgba(35,4,4,0.58)),
+        url('./assets/theme-banner.webp');
+    background-size: cover, cover, cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+.qr-theme-header {
+    background: linear-gradient(180deg, #7A1212 0%, #4A0808 100%);
+    border-bottom: 3px solid #E8B43A;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+}

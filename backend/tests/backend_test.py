@@ -549,3 +549,112 @@ class TestSocketIO:
         # python-socketio returns 400 for a bad request to the endpoint but the endpoint IS mounted.
         # If the path is not mounted, we'd get FastAPI 404. So we assert not 404.
         assert r.status_code != 404, f"Socket.IO path not mounted (got {r.status_code}: {r.text[:200]})"
+
+
+# ============ Gate: teams register themselves with the QR at the entrance ============
+class TestGate:
+    def test_gate_flow(self, admin_token, reg_token, judge_token, categories):
+        def call(method, path, token=None, **kw):
+            headers = _hdr(token) if token else {}
+            return requests.request(method, f"{API}/{path}", headers=headers, timeout=30, **kw)
+
+        kas = next(c for c in categories if c["prefix"] == "KAS")
+        kaj = next(c for c in categories if c["prefix"] == "KAJ")
+        made = []
+        try:
+            # Only the admin switches it; the desk and admin may show the code; nobody else
+            assert call("PUT", "gate", reg_token, json={"enabled": True}).status_code == 403
+            assert call("GET", "gate/code").status_code == 401
+            assert call("GET", "gate/code", judge_token).status_code == 403
+
+            assert call("PUT", "gate", admin_token, json={"enabled": False}).status_code == 200
+            assert call("GET", "gate/code", reg_token).json() == {"enabled": False}
+            assert call("POST", "gate/ticket", json={"code": "1.abc"}).json()["detail"] == "gate_closed"
+
+            assert call("PUT", "gate", admin_token, json={"enabled": True}).json() == {"enabled": True}
+            code = call("GET", "gate/code", reg_token).json()["code"]
+            # A made-up code, or an old minute, is refused
+            minute = int(code.split(".")[0])
+            for bad in ["", "abc", f"{minute}.000000000000", f"{minute - 5}.{code.split('.')[1]}"]:
+                r = call("POST", "gate/ticket", json={"code": bad})
+                assert r.status_code == 400 and r.json()["detail"] == "code_expired", bad
+            ticket = call("POST", "gate/ticket", json={"code": code}).json()["ticket"]
+
+            # The ticket is not a login
+            assert call("GET", "registrations", ticket).status_code == 401
+
+            body = {"ticket": ticket, "church_name": "  TEST_Gate   Church ", "category_id": kas["id"],
+                    "incharge_name": "Leader", "mobile": "+91 98400 00001"}
+            # Checked fields
+            assert call("POST", "gate/register", json={**body, "mobile": "12345"}).json()["detail"] == "bad_mobile"
+            assert call("POST", "gate/register", json={**body, "category_id": "nope"}).json()["detail"] == "bad_category"
+            assert call("POST", "gate/register", json={**body, "ticket": "x.y.z"}).status_code == 401
+
+            first = call("POST", "gate/register", json=body)
+            assert first.status_code == 200, first.text
+            one = first.json()
+            made.append(one["id"])
+            assert one["existing"] is False and one["token"].startswith("KAS-") and one["church_name"] == "TEST_Gate Church"
+
+            # Same phone, or same church name, in the same category: the same token comes back
+            again = call("POST", "gate/register", json={**body, "church_name": "Another name"}).json()
+            assert again["existing"] is True and again["token"] == one["token"]
+            again = call("POST", "gate/register", json={**body, "mobile": "9840000002", "church_name": "test_gate church"}).json()
+            assert again["existing"] is True and again["token"] == one["token"]
+            again = call("POST", "gate/register", json={**body, "mobile": "9840000003", "church_name": "Test_Gate C.S.I. Church"}).json()
+            assert again["existing"] is True and again["token"] == one["token"]
+
+            # Saved cleaned, marked as from the gate, on the queue, no phone number in public
+            reg = next(r for r in call("GET", "registrations", reg_token).json() if r["id"] == one["id"])
+            assert reg["mobile"] == "9840000001" and reg["source"] == "gate" and reg["status"] == "waiting"
+            assert "9840000001" not in requests.get(f"{API}/public/state", timeout=15).text
+
+            # Another category is a new token
+            other = call("POST", "gate/register", json={**body, "category_id": kaj["id"]}).json()
+            made.append(other["id"])
+            assert other["existing"] is False and other["token"].startswith("KAJ-")
+
+            # One scan cannot make endless registrations
+            for i in range(2):
+                r = call("POST", "gate/register", json={**body, "church_name": f"TEST_Gate {i}", "mobile": f"98400001{i}0"}).json()
+                made.append(r["id"])
+            r = call("POST", "gate/register", json={**body, "church_name": "TEST_Gate 9", "mobile": "9840000190"})
+            assert r.status_code == 429
+
+            # Turning the gate off, or off and on again, ends the ticket
+            call("PUT", "gate", admin_token, json={"enabled": False})
+            assert call("POST", "gate/register", json=body).json()["detail"] == "gate_closed"
+            call("PUT", "gate", admin_token, json={"enabled": True})
+            assert call("POST", "gate/register", json=body).json()["detail"] == "ticket_expired"
+        finally:
+            call("PUT", "gate", admin_token, json={"enabled": False})
+            for rid in made:
+                call("DELETE", f"registrations/{rid}", admin_token)
+
+    def test_gate_links_form_signup(self, admin_token, reg_token, categories):
+        """A team that also signed up in the Google Form shows as done in the desk's list."""
+        def call(method, path, token=None, **kw):
+            return requests.request(method, f"{API}/{path}", headers=_hdr(token) if token else {}, timeout=30, **kw)
+
+        before = call("GET", "form-link", admin_token).json().get("url", "")
+        link = call("PUT", "form-link", admin_token, json={"url": "https://docs.google.com/spreadsheets/d/TEST_gate_sheet_id_0123456789/edit"})
+        if link.status_code != 200:
+            pytest.skip("No test sheet is served here")
+        made = None
+        try:
+            entries = call("GET", "form-list", reg_token).json()["entries"]
+            entry = next(e for e in entries if e["mobile"] and len(e["category_ids"]) == 1)
+            cat_id = entry["category_ids"][0]
+            call("PUT", "gate", admin_token, json={"enabled": True})
+            code = call("GET", "gate/code", reg_token).json()["code"]
+            ticket = call("POST", "gate/ticket", json={"code": code}).json()["ticket"]
+            r = call("POST", "gate/register", json={"ticket": ticket, "church_name": "TEST_Gate Form", "category_id": cat_id,
+                                                     "incharge_name": "X", "mobile": entry["mobile"]}).json()
+            made = r["id"]
+            reg = next(x for x in call("GET", "registrations", reg_token).json() if x["id"] == made)
+            assert reg["form_key"] == entry["key"]
+        finally:
+            call("PUT", "gate", admin_token, json={"enabled": False})
+            if made:
+                call("DELETE", f"registrations/{made}", admin_token)
+            call("PUT", "form-link", admin_token, json={"url": before})

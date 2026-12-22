@@ -6,6 +6,11 @@ load_dotenv(ROOT_DIR / '.env')
 
 import os
 import io
+import re
+import time
+import hmac
+import hashlib
+import secrets
 import asyncio
 import csv
 import uuid
@@ -152,6 +157,19 @@ class SettingsUpdate(BaseModel):
 
 class FormLink(BaseModel):
     url: str = Field(max_length=500)
+
+class GateSwitch(BaseModel):
+    enabled: bool
+
+class GateTicketRequest(BaseModel):
+    code: str = Field(max_length=100)
+
+class GateRegistration(BaseModel):
+    ticket: str = Field(max_length=1000)
+    church_name: str = Field(min_length=1, max_length=120)
+    category_id: str = Field(max_length=100)
+    incharge_name: str = Field(min_length=1, max_length=80)
+    mobile: str = Field(max_length=20)
 
 # ============= FastAPI app =============
 _fastapi = FastAPI()
@@ -679,6 +697,174 @@ async def set_form_link(body: FormLink, user: dict = Depends(require_role("admin
             await db.settings.delete_one({"id": "google_form"})
     await broadcast_update("form")
     return await get_form_link(user)
+
+
+# ============= Gate: teams register themselves at the entrance =============
+# A screen at the entrance shows a QR code that changes every minute. Scanning it gives the phone a
+# ticket for a few minutes to fill in the form, so a photo of the QR sent elsewhere soon stops working.
+# Turning the gate off, or on again, makes every older code and ticket useless.
+GATE_CODE_SECONDS = 60
+GATE_CODE_GRACE = 2          # a code is accepted for this many minutes after it was shown
+GATE_TICKET_MINUTES = 15
+GATE_TICKET_LIMIT = 4        # registrations one scan can make (a team may enter more than one category)
+GATE_TICKET_KEY = hashlib.sha256((JWT_SECRET + ":gate-ticket").encode()).hexdigest()  # never valid as a login
+
+async def _gate() -> dict:
+    return await db.settings.find_one({"id": "gate"}, {"_id": 0}) or {"enabled": False}
+
+def _gate_version(gate: dict) -> str:
+    return hashlib.sha256(gate.get("secret", "").encode()).hexdigest()[:12]
+
+def _gate_code(secret: str, minute: int) -> str:
+    sig = hmac.new(secret.encode(), str(minute).encode(), hashlib.sha256).hexdigest()[:12]
+    return f"{minute}.{sig}"
+
+def _gate_code_ok(gate: dict, code: str) -> bool:
+    try:
+        minute_text, _ = code.split(".", 1)
+        minute = int(minute_text)
+    except ValueError:
+        return False
+    now = int(time.time() // GATE_CODE_SECONDS)
+    if not (now - GATE_CODE_GRACE <= minute <= now):
+        return False
+    return hmac.compare_digest(_gate_code(gate["secret"], minute), code)
+
+def _clean_mobile(value: str) -> str:
+    digits = re.sub(r"\D", "", value or "")
+    return re.sub(r"^(0091|91|0)", "", digits) if len(digits) > 10 else digits
+
+def _norm_name(value: str) -> str:
+    return re.sub(r"\s+", " ", value or "").strip()
+
+# Words that people add or leave out when typing a church's name
+_CHURCH_FILLER = re.compile(
+    r"\b(c\s*\.?\s*s\s*\.?\s*i|church|churches|congregation|the)\b|சி\s*\.?\s*எஸ்\s*\.?\s*ஐ|திருச்சபை|சபை|ஆலயம்",
+    re.IGNORECASE,
+)
+
+def _church_key(value: str) -> str:
+    """'Chothavilai CSI Church', 'chothavilai c.s.i.' and 'Chothavilai' give the same key."""
+    key = _CHURCH_FILLER.sub(" ", (value or "").lower())
+    key = re.sub(r"[\s.,'\"()/&_-]+", "", key)
+    return key or re.sub(r"\s+", "", (value or "").lower())
+
+@api.get("/gate")
+async def gate_status(_: dict = Depends(require_role("admin"))):
+    return {"enabled": bool((await _gate()).get("enabled"))}
+
+@api.put("/gate")
+async def set_gate(body: GateSwitch, _: dict = Depends(require_role("admin"))):
+    # A new secret each time, so codes and tickets from before stop working
+    await db.settings.replace_one({"id": "gate"}, {
+        "id": "gate", "enabled": body.enabled, "secret": secrets.token_hex(32),
+        "changed_at": datetime.now(timezone.utc).isoformat(),
+    }, upsert=True)
+    await broadcast_update("gate")
+    return {"enabled": body.enabled}
+
+@api.get("/gate/code")
+async def gate_code(_: dict = Depends(require_role("admin", "registration"))):
+    """For the screen at the entrance: the code to show now."""
+    gate = await _gate()
+    if not gate.get("enabled"):
+        return {"enabled": False}
+    now = time.time()
+    minute = int(now // GATE_CODE_SECONDS)
+    return {
+        "enabled": True,
+        "code": _gate_code(gate["secret"], minute),
+        "next_in": round(GATE_CODE_SECONDS - now % GATE_CODE_SECONDS, 1),
+    }
+
+@api.post("/gate/ticket")
+async def gate_ticket(body: GateTicketRequest):
+    """Public: a phone that scanned the QR at the entrance gets a short-lived ticket."""
+    gate = await _gate()
+    if not gate.get("enabled"):
+        raise HTTPException(status_code=403, detail="gate_closed")
+    if not _gate_code_ok(gate, body.code.strip()):
+        raise HTTPException(status_code=400, detail="code_expired")
+    expires = datetime.now(timezone.utc) + timedelta(minutes=GATE_TICKET_MINUTES)
+    ticket = jwt.encode(
+        {"kind": "gate", "v": _gate_version(gate), "jti": uuid.uuid4().hex, "exp": expires},
+        GATE_TICKET_KEY, algorithm=JWT_ALGORITHM,
+    )
+    return {"ticket": ticket, "expires_at": expires.isoformat()}
+
+@api.post("/gate/register")
+async def gate_register(body: GateRegistration):
+    """Public, with a ticket: register a team. The same team in the same category gets its old token back."""
+    gate = await _gate()
+    if not gate.get("enabled"):
+        raise HTTPException(status_code=403, detail="gate_closed")
+    try:
+        claims = jwt.decode(body.ticket, GATE_TICKET_KEY, algorithms=[JWT_ALGORITHM])
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="ticket_expired")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="ticket_invalid")
+    if claims.get("kind") != "gate" or claims.get("v") != _gate_version(gate):
+        raise HTTPException(status_code=401, detail="ticket_expired")
+
+    church = _norm_name(body.church_name)
+    incharge = _norm_name(body.incharge_name)
+    mobile = _clean_mobile(body.mobile)
+    if not church or not incharge:
+        raise HTTPException(status_code=400, detail="missing_fields")
+    if not re.fullmatch(r"\d{10}", mobile):
+        raise HTTPException(status_code=400, detail="bad_mobile")
+    cat = await db.categories.find_one({"id": body.category_id}, {"_id": 0})
+    if not cat or not cat.get("active", True):
+        raise HTTPException(status_code=400, detail="bad_category")
+
+    async with queue_lock:
+        # Same team again (same phone, or same church name) in this category: give back its token
+        key = _church_key(church)
+        same = None
+        async for r in db.registrations.find({"category_id": cat["id"]}, {"_id": 0}):
+            if r.get("mobile") == mobile or _church_key(r.get("church_name", "")) == key:
+                same = r
+                break
+        if same:
+            return {"existing": True, "id": same["id"], "token": same["token"],
+                    "church_name": same["church_name"], "category_name": same["category_name"]}
+        if await db.registrations.count_documents({"gate_ticket": claims["jti"]}) >= GATE_TICKET_LIMIT:
+            raise HTTPException(status_code=429, detail="too_many")
+
+        # Link it to the team's Google Form sign-up, so the desk sees it as done
+        form_key = None
+        form = await db.settings.find_one({"id": "google_form"}) or {}
+        given = {r["form_key"] for r in await db.registrations.find(
+            {"form_key": {"$ne": None}}, {"_id": 0, "form_key": 1}).to_list(10000)}
+        for e in form.get("entries", []):
+            if (e["key"] not in given and _clean_mobile(e.get("mobile", "")) == mobile
+                    and cat["id"] in google_form.match_categories(e.get("event", ""), [cat])):
+                form_key = e["key"]
+                break
+
+        doc = {
+            "id": str(uuid.uuid4()),
+            "token": await next_token(cat["prefix"]),
+            "church_name": church,
+            "category_id": cat["id"],
+            "category_name": cat["name"],
+            "category_prefix": cat["prefix"],
+            "incharge_name": incharge,
+            "mobile": mobile,
+            "form_key": form_key,
+            "source": "gate",
+            "gate_ticket": claims["jti"],
+            "status": "waiting",
+            "queue_position": await _next_queue_position(),
+            "completed_position": None,
+            "registered_at": datetime.now(timezone.utc).isoformat(),
+            "completed_at": None,
+        }
+        await db.registrations.insert_one(doc)
+    await broadcast_update("registration")
+    return {"existing": False, "id": doc["id"], "token": doc["token"],
+            "church_name": church, "category_name": cat["name"]}
 
 
 # ============= Public State =============

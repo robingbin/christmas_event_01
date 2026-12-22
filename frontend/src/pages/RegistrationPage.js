@@ -1,5 +1,5 @@
 import { useState } from "react";
-import api, { apiErrorMessage } from "@/lib/api";
+import api, { apiErrorMessage, PANELS } from "@/lib/api";
 import { useLive } from "@/lib/useLive";
 import { printSlip } from "@/lib/printSlip";
 import { tidy, cleanMobile, isMobile, findDuplicate, churchNames } from "@/lib/registration";
@@ -16,7 +16,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Sparkles, Pencil, Trash2, Search, Printer, AlertTriangle } from "lucide-react";
+import { Sparkles, Pencil, Trash2, Search, Printer, AlertTriangle, QrCode } from "lucide-react";
+import { Link } from "react-router-dom";
 
 export default function RegistrationPage() {
   const [categories, setCategories] = useState([]);
@@ -121,7 +122,12 @@ export default function RegistrationPage() {
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
             {/* Form */}
             <Card className="lg:col-span-2 p-4 sm:p-6 bg-white/95 border-gold/20 shadow-md">
-              <h2 className="font-serif text-2xl text-evergreen font-bold mb-1">New Registration</h2>
+              <div className="flex items-start justify-between gap-2">
+                <h2 className="font-serif text-2xl text-evergreen font-bold mb-1">New Registration</h2>
+                <Link to={`${PANELS.registration}/gate`} target="_blank" title="Open the QR screen for the entrance">
+                  <Button type="button" variant="outline" size="sm" className="border-evergreen/20 text-evergreen" data-testid="reg-gate-qr-link"><QrCode className="w-4 h-4 mr-1" /> Gate QR</Button>
+                </Link>
+              </div>
               <p className="text-sm text-evergreen/60 mb-5">Fill the form to generate a token.</p>
               <form onSubmit={onSubmit} className="space-y-4">
                 <div className="space-y-1.5">
@@ -224,7 +230,7 @@ export default function RegistrationPage() {
                       {filtered.map((r) => (
                         <TableRow key={r.id} className="hover:bg-gold/5">
                           <TableCell className="font-serif font-bold text-cranberry whitespace-nowrap">{r.token}</TableCell>
-                          <TableCell className="cell-wide">{r.church_name}</TableCell>
+                          <TableCell className="cell-wide">{r.church_name}{r.source === "gate" && <span className="ml-2 text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-evergreen/10 text-evergreen align-middle" title="Registered by the team at the gate QR">Gate</span>}</TableCell>
                           <TableCell className="text-sm">{r.category_name}</TableCell>
                           <TableCell className="cell-status">
                             <span className={`text-xs px-2 py-1 rounded-full ${r.status === "completed" ? "bg-evergreen/10 text-evergreen" : "bg-gold/20 text-gold"}`}>

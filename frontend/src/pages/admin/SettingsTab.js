@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import FormLinkCard from "./FormLinkCard";
+import GateCard from "./GateCard";
 import { toast } from "sonner";
 import { Save, Download, RotateCcw, Image as ImageIcon } from "lucide-react";
 
@@ -95,6 +96,8 @@ export default function SettingsTab({ onReset }) {
       </Card>
 
       <FormLinkCard />
+
+      <GateCard />
 
       {/* Event title & branding */}
       <Card className="p-4 sm:p-6 bg-white border-gold/20 shadow-md">

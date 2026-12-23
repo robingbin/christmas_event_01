@@ -594,7 +594,29 @@ class TestGate:
             assert first.status_code == 200, first.text
             one = first.json()
             made.append(one["id"])
-            assert one["existing"] is False and one["token"].startswith("KAS-") and one["church_name"] == "TEST_Gate Church"
+            assert one["existing"] is False and one["token"] is None and one["church_name"] == "TEST_Gate Church"
+
+            # Until the desk confirms: in the desk's list only, and a repeat gives back the same sign-up
+            assert one["id"] not in call("GET", "registrations", reg_token).text
+            assert one["id"] not in requests.get(f"{API}/public/state", timeout=15).text
+            status = lambda i: call("GET", f"gate/requests/{i}/status").json()
+            assert status(one["id"]) == {"status": "pending", "token": None}
+            for no in [None, judge_token]:
+                want = 403 if no else 401
+                assert call("GET", "gate/requests", no).status_code == want
+                assert call("POST", f"gate/requests/{one['id']}/approve", no).status_code == want
+                assert call("DELETE", f"gate/requests/{one['id']}", no).status_code == want
+            assert [r["mobile"] for r in call("GET", "gate/requests", reg_token).json() if r["id"] == one["id"]] == ["9840000001"]
+            again = call("POST", "gate/register", json={**body, "mobile": "9840000002"}).json()
+            assert again["existing"] is True and again["id"] == one["id"] and again["token"] is None
+
+            # The desk confirms; pressing twice gives the same token
+            yes = call("POST", f"gate/requests/{one['id']}/approve", reg_token)
+            assert yes.status_code == 200 and yes.json()["token"].startswith("KAS-"), yes.text
+            one["token"] = yes.json()["token"]
+            assert call("POST", f"gate/requests/{one['id']}/approve", admin_token).json()["token"] == one["token"]
+            assert status(one["id"]) == {"status": "confirmed", "token": one["token"]}
+            assert one["id"] not in call("GET", "gate/requests", reg_token).text
 
             # Same phone, or same church name, in the same category: the same token comes back
             again = call("POST", "gate/register", json={**body, "church_name": "Another name"}).json()
@@ -609,10 +631,11 @@ class TestGate:
             assert reg["mobile"] == "9840000001" and reg["source"] == "gate" and reg["status"] == "waiting"
             assert "9840000001" not in requests.get(f"{API}/public/state", timeout=15).text
 
-            # Another category is a new token
+            # Another category is a new sign-up
             other = call("POST", "gate/register", json={**body, "category_id": kaj["id"]}).json()
             made.append(other["id"])
-            assert other["existing"] is False and other["token"].startswith("KAJ-")
+            assert other["existing"] is False
+            assert call("POST", f"gate/requests/{other['id']}/approve", reg_token).json()["token"].startswith("KAJ-")
 
             # One scan cannot make endless registrations
             for i in range(2):
@@ -620,6 +643,11 @@ class TestGate:
                 made.append(r["id"])
             r = call("POST", "gate/register", json={**body, "church_name": "TEST_Gate 9", "mobile": "9840000190"})
             assert r.status_code == 429
+
+            # A sign-up the desk removes gets no token
+            assert call("DELETE", f"gate/requests/{made[-1]}", reg_token).status_code == 200
+            assert status(made[-1])["status"] == "gone"
+            assert call("POST", f"gate/requests/{made[-1]}/approve", reg_token).status_code == 404
 
             # Turning the gate off, or off and on again, ends the ticket
             call("PUT", "gate", admin_token, json={"enabled": False})
@@ -629,6 +657,7 @@ class TestGate:
         finally:
             call("PUT", "gate", admin_token, json={"enabled": False})
             for rid in made:
+                call("DELETE", f"gate/requests/{rid}", admin_token)
                 call("DELETE", f"registrations/{rid}", admin_token)
 
     def test_gate_links_form_signup(self, admin_token, reg_token, categories):
@@ -651,6 +680,7 @@ class TestGate:
             r = call("POST", "gate/register", json={"ticket": ticket, "church_name": "TEST_Gate Form", "category_id": cat_id,
                                                      "incharge_name": "X", "mobile": entry["mobile"]}).json()
             made = r["id"]
+            assert call("POST", f"gate/requests/{made}/approve", reg_token).status_code == 200
             reg = next(x for x in call("GET", "registrations", reg_token).json() if x["id"] == made)
             assert reg["form_key"] == entry["key"]
         finally:

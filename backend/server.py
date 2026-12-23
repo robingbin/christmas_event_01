@@ -703,6 +703,7 @@ async def set_form_link(body: FormLink, user: dict = Depends(require_role("admin
 # A screen at the entrance shows a QR code that changes every 30 seconds. Scanning it gives the phone a
 # ticket for a few minutes to fill in the form, so a photo of the QR sent elsewhere soon stops working.
 # Turning the gate off, or on again, makes every older code and ticket useless.
+# A sign-up waits in db.gate_requests, without a token, until the desk confirms that the team is here.
 GATE_CODE_SECONDS = 30
 GATE_CODE_GRACE = 2          # the last this many codes still work, so a code lives 60-90 seconds
 GATE_TICKET_MINUTES = 15
@@ -794,7 +795,7 @@ async def gate_ticket(body: GateTicketRequest):
 
 @api.post("/gate/register")
 async def gate_register(body: GateRegistration):
-    """Public, with a ticket: register a team. The same team in the same category gets its old token back."""
+    """Public, with a ticket: a team signs up and waits for the desk. A repeat gets its earlier token or sign-up back."""
     gate = await _gate()
     if not gate.get("enabled"):
         raise HTTPException(status_code=403, detail="gate_closed")
@@ -819,18 +820,59 @@ async def gate_register(body: GateRegistration):
         raise HTTPException(status_code=400, detail="bad_category")
 
     async with queue_lock:
-        # Same team again (same phone, or same church name) in this category: give back its token
+        # Same team again (same phone, or same church name) in this category: give back what it has
         key = _church_key(church)
-        same = None
-        async for r in db.registrations.find({"category_id": cat["id"]}, {"_id": 0}):
-            if r.get("mobile") == mobile or _church_key(r.get("church_name", "")) == key:
-                same = r
-                break
-        if same:
-            return {"existing": True, "id": same["id"], "token": same["token"],
-                    "church_name": same["church_name"], "category_name": same["category_name"]}
-        if await db.registrations.count_documents({"gate_ticket": claims["jti"]}) >= GATE_TICKET_LIMIT:
+        for collection in (db.registrations, db.gate_requests):
+            async for r in collection.find({"category_id": cat["id"]}, {"_id": 0}):
+                if r.get("mobile") == mobile or _church_key(r.get("church_name", "")) == key:
+                    return {"existing": True, "id": r["id"], "token": r.get("token"),
+                            "church_name": r["church_name"], "category_name": r["category_name"]}
+        made = [await c.count_documents({"gate_ticket": claims["jti"]}) for c in (db.registrations, db.gate_requests)]
+        if sum(made) >= GATE_TICKET_LIMIT:
             raise HTTPException(status_code=429, detail="too_many")
+
+        doc = {
+            "id": str(uuid.uuid4()),
+            "church_name": church,
+            "category_id": cat["id"],
+            "category_name": cat["name"],
+            "incharge_name": incharge,
+            "mobile": mobile,
+            "gate_ticket": claims["jti"],
+            "requested_at": datetime.now(timezone.utc).isoformat(),
+        }
+        await db.gate_requests.insert_one(doc)
+    await broadcast_update("gate_request")
+    return {"existing": False, "id": doc["id"], "token": None,
+            "church_name": church, "category_name": cat["name"]}
+
+@api.get("/gate/requests")
+async def list_gate_requests(_: dict = Depends(require_role("admin", "registration"))):
+    """Sign-ups waiting for the desk, oldest first."""
+    return await db.gate_requests.find({}, {"_id": 0, "gate_ticket": 0}).sort("requested_at", 1).to_list(10000)
+
+@api.get("/gate/requests/{req_id}/status")
+async def gate_request_status(req_id: str):
+    """Public: lets the team's own phone see whether the desk has confirmed it. Gives no names or numbers."""
+    reg = await db.registrations.find_one({"id": req_id}, {"_id": 0, "token": 1})
+    if reg:
+        return {"status": "confirmed", "token": reg["token"]}
+    return {"status": "pending" if await db.gate_requests.find_one({"id": req_id}) else "gone", "token": None}
+
+@api.post("/gate/requests/{req_id}/approve")
+async def approve_gate_request(req_id: str, _: dict = Depends(require_role("admin", "registration"))):
+    """The team is at the desk: give it a token and put it at the end of the queue."""
+    async with queue_lock:
+        done = await db.registrations.find_one({"id": req_id}, {"_id": 0})
+        if done:  # pressed twice, or on two computers
+            return done
+        req = await db.gate_requests.find_one({"id": req_id}, {"_id": 0})
+        if not req:
+            raise HTTPException(status_code=404, detail="This sign-up was already removed")
+        cat = await db.categories.find_one({"id": req["category_id"]}, {"_id": 0})
+        if not cat:
+            raise HTTPException(status_code=400, detail="Its category was deleted")
+        mobile = req["mobile"]
 
         # Link it to the team's Google Form sign-up, so the desk sees it as done
         form_key = None
@@ -844,17 +886,17 @@ async def gate_register(body: GateRegistration):
                 break
 
         doc = {
-            "id": str(uuid.uuid4()),
+            "id": req_id,  # the phone keeps following the same id
             "token": await next_token(cat["prefix"]),
-            "church_name": church,
+            "church_name": req["church_name"],
             "category_id": cat["id"],
             "category_name": cat["name"],
             "category_prefix": cat["prefix"],
-            "incharge_name": incharge,
+            "incharge_name": req["incharge_name"],
             "mobile": mobile,
             "form_key": form_key,
             "source": "gate",
-            "gate_ticket": claims["jti"],
+            "gate_ticket": req["gate_ticket"],
             "status": "waiting",
             "queue_position": await _next_queue_position(),
             "completed_position": None,
@@ -862,9 +904,17 @@ async def gate_register(body: GateRegistration):
             "completed_at": None,
         }
         await db.registrations.insert_one(doc)
+        await db.gate_requests.delete_one({"id": req_id})
     await broadcast_update("registration")
-    return {"existing": False, "id": doc["id"], "token": doc["token"],
-            "church_name": church, "category_name": cat["name"]}
+    doc.pop("_id", None)
+    return doc
+
+@api.delete("/gate/requests/{req_id}")
+async def delete_gate_request(req_id: str, _: dict = Depends(require_role("admin", "registration"))):
+    async with queue_lock:
+        await db.gate_requests.delete_one({"id": req_id})
+    await broadcast_update("gate_request")
+    return {"ok": True}
 
 
 # ============= Public State =============
@@ -936,6 +986,7 @@ async def export_csv(_: dict = Depends(require_role("admin"))):
 async def reset_event(_: dict = Depends(require_role("admin"))):
     async with queue_lock:
         await db.registrations.delete_many({})
+        await db.gate_requests.delete_many({})
     await broadcast_update("reset")
     return {"ok": True}
 

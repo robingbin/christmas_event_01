@@ -5,6 +5,7 @@ import { printSlip } from "@/lib/printSlip";
 import { tidy, cleanMobile, isMobile, findDuplicate, churchNames } from "@/lib/registration";
 import ChurchInput from "@/components/ChurchInput";
 import FormList from "@/components/FormList";
+import GateRequests from "@/components/GateRequests";
 import TopBar from "@/components/TopBar";
 import SnowLayer from "@/components/SnowLayer";
 import { Card } from "@/components/ui/card";
@@ -23,6 +24,7 @@ export default function RegistrationPage() {
   const [categories, setCategories] = useState([]);
   const [registrations, setRegistrations] = useState([]);
   const [formList, setFormList] = useState({ connected: false, entries: [] });
+  const [gateRequests, setGateRequests] = useState([]);
   const [form, setForm] = useState({ church_name: "", category_id: "", incharge_name: "", mobile: "" });
   const [submitting, setSubmitting] = useState(false);
   const [successToken, setSuccessToken] = useState(null);
@@ -33,21 +35,29 @@ export default function RegistrationPage() {
 
   const load = async () => {
     try {
-      const [cats, regs, settings, signUps] = await Promise.all([
+      const [cats, regs, settings, signUps, waitingOk] = await Promise.all([
         api.get("/categories"),
         api.get("/registrations"),
         api.get("/settings"),
         api.get("/form-list"),
+        api.get("/gate/requests"),
       ]);
       setEventTitle(settings.data.event_title || "");
       setCategories(cats.data.filter((c) => c.active));
       setRegistrations(regs.data);
       setFormList(signUps.data);
+      setGateRequests(waitingOk.data);
       toast.dismiss("load-error"); // the connection is back: clear the old warning
     } catch (e) { toast.error(apiErrorMessage(e), { id: "load-error" }); }
   };
 
   useLive(load);
+
+  const onRegistered = (reg) => {
+    setRegistrations((all) => [...all.filter((r) => r.id !== reg.id), reg]);
+    setGateRequests((all) => all.filter((r) => r.id !== reg.id));
+    setSuccessToken(reg);
+  };
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -110,13 +120,21 @@ export default function RegistrationPage() {
       <div className="relative z-10">
         <TopBar title="Registration Desk" subtitle="Add & manage participants" />
         <main className="max-w-6xl mx-auto p-4 md:p-8 space-y-6">
+          {gateRequests.length > 0 && (
+            <GateRequests
+              requests={gateRequests}
+              registrations={registrations}
+              onApproved={onRegistered}
+              onGone={(id) => setGateRequests((all) => all.filter((r) => r.id !== id))}
+            />
+          )}
           {formList.connected && (
             <FormList
               list={formList}
               setList={setFormList}
               registrations={registrations}
               categories={categories}
-              onRegistered={(reg) => { setRegistrations((all) => [...all.filter((r) => r.id !== reg.id), reg]); setSuccessToken(reg); }}
+              onRegistered={onRegistered}
             />
           )}
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">

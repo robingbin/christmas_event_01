@@ -594,13 +594,13 @@ class TestGate:
             assert first.status_code == 200, first.text
             one = first.json()
             made.append(one["id"])
-            assert one["existing"] is False and one["token"] is None and one["church_name"] == "TEST_Gate Church"
+            assert one["existing"] is False and one["confirmed"] is False and one["token"].startswith("KAS-") and one["church_name"] == "TEST_Gate Church"
 
             # Until the desk confirms: in the desk's list only, and a repeat gives back the same sign-up
             assert one["id"] not in call("GET", "registrations", reg_token).text
             assert one["id"] not in requests.get(f"{API}/public/state", timeout=15).text
             status = lambda i: call("GET", f"gate/requests/{i}/status").json()
-            assert status(one["id"]) == {"status": "pending", "token": None}
+            assert status(one["id"]) == {"status": "pending"}
             for no in [None, judge_token]:
                 want = 403 if no else 401
                 assert call("GET", "gate/requests", no).status_code == want
@@ -608,14 +608,20 @@ class TestGate:
                 assert call("DELETE", f"gate/requests/{one['id']}", no).status_code == want
             assert [r["mobile"] for r in call("GET", "gate/requests", reg_token).json() if r["id"] == one["id"]] == ["9840000001"]
             again = call("POST", "gate/register", json={**body, "mobile": "9840000002"}).json()
-            assert again["existing"] is True and again["id"] == one["id"] and again["token"] is None
+            assert again["existing"] is True and again["id"] == one["id"] and again["token"] == one["token"]
 
-            # The desk confirms; pressing twice gives the same token
+            # Its number is taken already: the desk's next team in this category gets another one
+            desk = call("POST", "registrations", reg_token, json={"church_name": "TEST_Gate Desk", "category_id": kas["id"],
+                                                                  "incharge_name": "X", "mobile": "9840000009"}).json()
+            made.append(desk["id"])
+            assert int(desk["token"].split("-")[1]) == int(one["token"].split("-")[1]) + 1
+
+            # The desk confirms: same token, last in the queue; pressing twice changes nothing
             yes = call("POST", f"gate/requests/{one['id']}/approve", reg_token)
-            assert yes.status_code == 200 and yes.json()["token"].startswith("KAS-"), yes.text
-            one["token"] = yes.json()["token"]
+            assert yes.status_code == 200 and yes.json()["token"] == one["token"], yes.text
+            assert yes.json()["queue_position"] > desk["queue_position"]
             assert call("POST", f"gate/requests/{one['id']}/approve", admin_token).json()["token"] == one["token"]
-            assert status(one["id"]) == {"status": "confirmed", "token": one["token"]}
+            assert status(one["id"]) == {"status": "confirmed"}
             assert one["id"] not in call("GET", "gate/requests", reg_token).text
 
             # Same phone, or same church name, in the same category: the same token comes back
@@ -644,7 +650,7 @@ class TestGate:
             r = call("POST", "gate/register", json={**body, "church_name": "TEST_Gate 9", "mobile": "9840000190"})
             assert r.status_code == 429
 
-            # A sign-up the desk removes gets no token
+            # A sign-up the desk removes never joins the queue
             assert call("DELETE", f"gate/requests/{made[-1]}", reg_token).status_code == 200
             assert status(made[-1])["status"] == "gone"
             assert call("POST", f"gate/requests/{made[-1]}/approve", reg_token).status_code == 404

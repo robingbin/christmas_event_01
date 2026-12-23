@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, Hourglass, Loader2, QrCode } from "lucide-react";
+import { CheckCircle2, Loader2, QrCode } from "lucide-react";
 import { QrBackdrop, QrPoster } from "@/components/QrScene";
 import themeLogo from "@/assets/theme-logo.webp";
 
@@ -39,15 +39,24 @@ const queueOf = (state) => [state.now, state.next, ...state.waiting].filter(Bool
 
 /** Signed up, but the desk has not confirmed yet (or has removed the sign-up). */
 function AtCounter({ mine, gone }) {
+  if (!gone) {
+    return (
+      <Card className="bg-white p-5 text-center text-[#5A0B10]" data-testid="join-pending">
+        <p className="text-sm text-[#5A0B10]/70">உங்கள் token</p>
+        <p className="font-serif font-black text-cranberry leading-none whitespace-nowrap text-[clamp(2.5rem,14vw,4.5rem)]" data-testid="join-pending-token">{mine.token}</p>
+        <p className="mt-2 font-semibold">{mine.church_name}</p>
+        <p className="text-sm text-[#5A0B10]/75">{mine.category_name}</p>
+        <p className="mt-4 rounded-lg bg-gold/25 px-3 py-3 text-lg font-bold text-balance">Counter-க்கு வந்து இந்த token எண்ணைச் சொல்லுங்கள்</p>
+        <p className="mt-3 text-sm text-balance">Counter-ல் உறுதி செய்ததும், வரிசையில் உங்கள் இடம் இங்கே தானாக வரும்.</p>
+      </Card>
+    );
+  }
   return (
-    <Card className="bg-white p-5 text-center text-[#5A0B10]" data-testid={gone ? "join-gone" : "join-pending"}>
-      {!gone && <Hourglass className="w-10 h-10 mx-auto text-cranberry" />}
-      <p className="mt-2 text-2xl font-bold text-cranberry text-balance">{gone ? "இந்தப் பதிவு நீக்கப்பட்டது" : "Counter-க்கு வாருங்கள்"}</p>
+    <Card className="bg-white p-5 text-center text-[#5A0B10]" data-testid="join-gone">
+      <p className="text-2xl font-bold text-cranberry text-balance">இந்தப் பதிவு நீக்கப்பட்டது</p>
       <p className="mt-3 font-semibold">{mine.church_name}</p>
       <p className="text-sm text-[#5A0B10]/75">{mine.category_name}</p>
-      <p className="mt-4 text-balance">
-        {gone ? "விவரங்களுக்கு counter-ஐ அணுகவும்." : "நீங்கள் வந்ததை counter-ல் உறுதி செய்த பிறகு, உங்கள் token இங்கே தானாக வரும்."}
-      </p>
+      <p className="mt-4 text-balance">விவரங்களுக்கு counter-ஐ அணுகவும்.</p>
     </Card>
   );
 }
@@ -130,18 +139,18 @@ export default function JoinPage() {
       });
   }, []);
 
-  // Ask only about sign-ups that had no token yet, and keep the token once the desk gives it.
-  // Returns the change to make, so the token and the queue it is in appear together.
+  // Ask only about sign-ups the desk had not confirmed yet, and remember it (`ok`) once it has.
+  // Returns the change to make, so that and the team's place in the queue appear together.
   const follow = async (list) => {
-    const open = list.filter((t) => !t.token);
+    const open = list.filter((t) => !t.ok && atDesk[t.id] !== "gone");
     if (!open.length) return () => {};
     const got = await Promise.all(open.map((t) => api.get(`/gate/requests/${t.id}/status`).then((r) => r.data)));
     const by = Object.fromEntries(open.map((t, i) => [t.id, got[i]]));
     return () => {
       setAtDesk((old) => ({ ...old, ...Object.fromEntries(open.map((t) => [t.id, by[t.id].status])) }));
-      if (!got.some((g) => g.token)) return;
+      if (!got.some((g) => g.status === "confirmed")) return;
       setTokens((all) => {
-        const next = all.map((t) => (by[t.id]?.token ? { ...t, token: by[t.id].token } : t));
+        const next = all.map((t) => (by[t.id]?.status === "confirmed" ? { ...t, ok: true } : t));
         localStorage.setItem(TOKENS_KEY, JSON.stringify(next));
         return next;
       });
@@ -163,7 +172,7 @@ export default function JoinPage() {
   // else the newest finished. Others still open get one line each. Removed ones are not shown.
   const newest = [...tokens].reverse();
   const inQueue = state ? newest.filter((t) => queueOf(state).some((r) => r.id === t.id)) : [];
-  const pending = newest.filter((t) => !t.token && atDesk[t.id] === "pending");
+  const pending = newest.filter((t) => !t.ok && atDesk[t.id] === "pending");
   const main = newest.find((t) => t.id === justGot?.id) || pending[0] || inQueue[0]
     || newest.find((t) => state?.completed.some((r) => r.id === t.id));
   const others = [...pending, ...inQueue].filter((t) => t.id !== main?.id);
@@ -186,10 +195,10 @@ export default function JoinPage() {
         incharge_name: tidy(form.incharge_name),
         mobile: cleanMobile(form.mobile),
       });
-      const mine = { id: data.id, token: data.token, church_name: data.church_name, category_name: data.category_name };
+      const mine = { id: data.id, ok: data.confirmed, token: data.token, church_name: data.church_name, category_name: data.category_name };
       try { setState((await api.get("/public/state")).data); } catch { /* useLive tries again */ }
       const next = [...tokens.filter((x) => x.id !== data.id), mine];
-      if (!data.token) setAtDesk((old) => ({ ...old, [data.id]: "pending" }));
+      if (!data.confirmed) setAtDesk((old) => ({ ...old, [data.id]: "pending" }));
       localStorage.setItem(TOKENS_KEY, JSON.stringify(next));
       setTokens(next);
       setJustGot({ id: data.id, existing: data.existing });
@@ -219,7 +228,7 @@ export default function JoinPage() {
         {justGot && main && atDesk[main.id] !== "gone" && (
           <p className="flex items-center justify-center gap-2 pt-1 text-[#5A0B10] font-semibold" data-testid="join-result">
             <CheckCircle2 className="w-5 h-5 shrink-0" />
-            {justGot.existing ? "இந்த அணி ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது" : main?.token ? "பதிவு முடிந்தது!" : "விவரங்கள் கிடைத்தன"}
+            {justGot.existing ? "இந்த அணி ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது" : main?.ok ? "உறுதி செய்யப்பட்டது!" : "பதிவு முடிந்தது!"}
           </p>
         )}
 
@@ -227,7 +236,7 @@ export default function JoinPage() {
           <div className="flex justify-center py-10"><Loader2 className="w-8 h-8 animate-spin text-[#5A0B10]" /></div>
         )}
 
-        {phase !== "checking" && phase !== "form" && main && (main.token
+        {phase !== "checking" && phase !== "form" && main && (main.ok
           ? <MyToken mine={main} state={state} />
           : <AtCounter mine={main} gone={atDesk[main.id] === "gone"} />)}
 
@@ -237,8 +246,8 @@ export default function JoinPage() {
             <ul className="divide-y divide-[#5A0B10]/10">
               {others.map((t) => (
                 <li key={t.id} className="flex items-center justify-between gap-3 py-2">
-                  <span className="min-w-0">{t.token && <b className="tabular-nums">{t.token} </b>}<span className="text-sm">{t.category_name}</span></span>
-                  <span className="shrink-0 font-semibold">{t.token ? `வரிசையில் ${queueOf(state).findIndex((r) => r.id === t.id) + 1}-வது` : "Counter-க்கு வாருங்கள்"}</span>
+                  <span className="min-w-0"><b className="tabular-nums">{t.token}</b> <span className="text-sm">{t.category_name}</span></span>
+                  <span className="shrink-0 font-semibold">{t.ok ? `வரிசையில் ${queueOf(state).findIndex((r) => r.id === t.id) + 1}-வது` : "Counter-ல் சொல்லுங்கள்"}</span>
                 </li>
               ))}
             </ul>
@@ -295,7 +304,7 @@ export default function JoinPage() {
               </div>
               {message && <p role="alert" className="text-sm text-cranberry font-medium" data-testid="join-message">{message}</p>}
               <Button type="submit" disabled={saving || !tidy(form.church_name) || !tidy(form.incharge_name)} className="w-full h-12 text-lg bg-cranberry hover:bg-cranberryDark text-white" data-testid="join-submit">
-                {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : "பதிவு செய்க"}
+                {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : "Token பெறுக"}
               </Button>
             </form>
           </Card>

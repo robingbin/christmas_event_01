@@ -38,7 +38,7 @@ function foldRepeats(rows) {
 const clock = (iso) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true });
 
 /** Google Form sign-ups. A team gets its token, and joins the queue, only when it arrives. */
-export default function FormList({ list, setList, registrations, categories, onRegistered }) {
+export default function FormList({ list, setList, registrations, gateRequests = [], categories, onRegistered }) {
   const [view, setView] = useState("expected");
   const [search, setSearch] = useState("");
   const [arriving, setArriving] = useState(null); // the answer, with details the desk may correct
@@ -104,6 +104,7 @@ export default function FormList({ list, setList, registrations, categories, onR
   const suggested = arriving ? categories.filter((c) => arriving.category_ids.includes(c.id)) : [];
   const others = arriving ? categories.filter((c) => !arriving.category_ids.includes(c.id)) : [];
   const taken = arriving && (arriving.repeats.find((r) => r.reg)?.reg || findDuplicate(registrations, arriving));
+  const toConfirm = arriving && !taken && findDuplicate(gateRequests, arriving);
 
   // `of` is the team row a repeat sign-up belongs to
   const renderRow = (r, of = null) => (
@@ -252,6 +253,12 @@ export default function FormList({ list, setList, registrations, categories, onR
                 <div className="flex gap-2 rounded-lg border border-gold bg-gold/10 p-3 text-sm text-evergreen" role="alert" data-testid="form-arrive-warning">
                   <AlertTriangle className="w-5 h-5 text-goldDark flex-shrink-0" />
                   <span>This looks like the same team as <b>{taken.token}</b> ({taken.church_name}). Give another token only if it is a second team.</span>
+                </div>
+              )}
+              {toConfirm && (
+                <div className="flex gap-2 rounded-lg border border-gold bg-gold/10 p-3 text-sm text-evergreen" role="alert" data-testid="form-arrive-to-confirm">
+                  <AlertTriangle className="w-5 h-5 text-goldDark flex-shrink-0" />
+                  <span>This team already has <b>{toConfirm.token}</b> ({toConfirm.church_name}) from the QR. Press Cancel, then வந்தாச்சு in the QR list instead.</span>
                 </div>
               )}
               <DialogFooter className="gap-2 sm:space-x-0">

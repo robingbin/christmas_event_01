@@ -203,6 +203,14 @@ async def on_startup():
     await db.users.create_index("username", unique=True)
     await db.categories.create_index("prefix", unique=True)
     await db.registrations.create_index("token", unique=True)
+    # Sign-ups saved by the version that gave the token only on confirmation
+    async for r in db.gate_requests.find({"token": {"$exists": False}}).sort("requested_at", 1):
+        cat = await db.categories.find_one({"id": r["category_id"]})
+        if cat:
+            await db.gate_requests.update_one({"id": r["id"]}, {"$set": {
+                "token": await next_token(cat["prefix"]), "category_prefix": cat["prefix"]}})
+        else:
+            await db.gate_requests.delete_one({"id": r["id"]})
 
     # Seed users
     default_users = [
@@ -368,7 +376,7 @@ async def update_category(cat_id: str, body: CategoryUpdate, _: dict = Depends(r
 @api.delete("/categories/{cat_id}")
 async def delete_category(cat_id: str, _: dict = Depends(require_role("admin"))):
     # Check if any registration uses it
-    used = await db.registrations.find_one({"category_id": cat_id})
+    used = await db.registrations.find_one({"category_id": cat_id}) or await db.gate_requests.find_one({"category_id": cat_id})
     if used:
         raise HTTPException(status_code=400, detail="Cannot delete: category is in use")
     result = await db.categories.delete_one({"id": cat_id})
@@ -381,11 +389,10 @@ async def delete_category(cat_id: str, _: dict = Depends(require_role("admin")))
 # ============= Registration =============
 async def next_token(category_prefix: str) -> str:
     """Generate next token number for a given category prefix."""
-    # Look at all tokens (including completed) for this prefix, find max
-    regs = await db.registrations.find(
-        {"category_prefix": category_prefix},
-        {"_id": 0, "token": 1}
-    ).to_list(10000)
+    # Look at all tokens for this prefix (completed ones, and gate sign-ups not confirmed yet), find max
+    regs = []
+    for collection in (db.registrations, db.gate_requests):
+        regs += await collection.find({"category_prefix": category_prefix}, {"_id": 0, "token": 1}).to_list(10000)
     max_n = 0
     for r in regs:
         try:
@@ -703,7 +710,8 @@ async def set_form_link(body: FormLink, user: dict = Depends(require_role("admin
 # A screen at the entrance shows a QR code that changes every 30 seconds. Scanning it gives the phone a
 # ticket for a few minutes to fill in the form, so a photo of the QR sent elsewhere soon stops working.
 # Turning the gate off, or on again, makes every older code and ticket useless.
-# A sign-up waits in db.gate_requests, without a token, until the desk confirms that the team is here.
+# A sign-up gets its token at once but waits in db.gate_requests, outside the queue, until the team tells
+# the desk its token and the desk confirms it.
 GATE_CODE_SECONDS = 30
 GATE_CODE_GRACE = 2          # the last this many codes still work, so a code lives 60-90 seconds
 GATE_TICKET_MINUTES = 15
@@ -825,7 +833,7 @@ async def gate_register(body: GateRegistration):
         for collection in (db.registrations, db.gate_requests):
             async for r in collection.find({"category_id": cat["id"]}, {"_id": 0}):
                 if r.get("mobile") == mobile or _church_key(r.get("church_name", "")) == key:
-                    return {"existing": True, "id": r["id"], "token": r.get("token"),
+                    return {"existing": True, "confirmed": "status" in r, "id": r["id"], "token": r["token"],
                             "church_name": r["church_name"], "category_name": r["category_name"]}
         made = [await c.count_documents({"gate_ticket": claims["jti"]}) for c in (db.registrations, db.gate_requests)]
         if sum(made) >= GATE_TICKET_LIMIT:
@@ -833,9 +841,11 @@ async def gate_register(body: GateRegistration):
 
         doc = {
             "id": str(uuid.uuid4()),
+            "token": await next_token(cat["prefix"]),
             "church_name": church,
             "category_id": cat["id"],
             "category_name": cat["name"],
+            "category_prefix": cat["prefix"],
             "incharge_name": incharge,
             "mobile": mobile,
             "gate_ticket": claims["jti"],
@@ -843,7 +853,7 @@ async def gate_register(body: GateRegistration):
         }
         await db.gate_requests.insert_one(doc)
     await broadcast_update("gate_request")
-    return {"existing": False, "id": doc["id"], "token": None,
+    return {"existing": False, "confirmed": False, "id": doc["id"], "token": doc["token"],
             "church_name": church, "category_name": cat["name"]}
 
 @api.get("/gate/requests")
@@ -854,14 +864,13 @@ async def list_gate_requests(_: dict = Depends(require_role("admin", "registrati
 @api.get("/gate/requests/{req_id}/status")
 async def gate_request_status(req_id: str):
     """Public: lets the team's own phone see whether the desk has confirmed it. Gives no names or numbers."""
-    reg = await db.registrations.find_one({"id": req_id}, {"_id": 0, "token": 1})
-    if reg:
-        return {"status": "confirmed", "token": reg["token"]}
-    return {"status": "pending" if await db.gate_requests.find_one({"id": req_id}) else "gone", "token": None}
+    if await db.registrations.find_one({"id": req_id}):
+        return {"status": "confirmed"}
+    return {"status": "pending" if await db.gate_requests.find_one({"id": req_id}) else "gone"}
 
 @api.post("/gate/requests/{req_id}/approve")
 async def approve_gate_request(req_id: str, _: dict = Depends(require_role("admin", "registration"))):
-    """The team is at the desk: give it a token and put it at the end of the queue."""
+    """The team is at the desk: put it at the end of the queue with the token it already has."""
     async with queue_lock:
         done = await db.registrations.find_one({"id": req_id}, {"_id": 0})
         if done:  # pressed twice, or on two computers
@@ -887,11 +896,11 @@ async def approve_gate_request(req_id: str, _: dict = Depends(require_role("admi
 
         doc = {
             "id": req_id,  # the phone keeps following the same id
-            "token": await next_token(cat["prefix"]),
+            "token": req["token"],
             "church_name": req["church_name"],
             "category_id": cat["id"],
             "category_name": cat["name"],
-            "category_prefix": cat["prefix"],
+            "category_prefix": req["category_prefix"],
             "incharge_name": req["incharge_name"],
             "mobile": mobile,
             "form_key": form_key,

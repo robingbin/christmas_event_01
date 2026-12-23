@@ -53,11 +53,11 @@ export default function RegistrationPage() {
 
   useLive(load);
 
-  const onRegistered = (reg) => {
+  const addRegistration = (reg) => {
     setRegistrations((all) => [...all.filter((r) => r.id !== reg.id), reg]);
     setGateRequests((all) => all.filter((r) => r.id !== reg.id));
-    setSuccessToken(reg);
   };
+  const onRegistered = (reg) => { addRegistration(reg); setSuccessToken(reg); };
 
   const onSubmit = async (e) => {
     e.preventDefault();
@@ -104,6 +104,7 @@ export default function RegistrationPage() {
   };
 
   const duplicate = findDuplicate(registrations, form);
+  const toConfirm = !duplicate && findDuplicate(gateRequests, form);
 
   const filtered = registrations.filter((r) => {
     const q = search.toLowerCase();
@@ -124,7 +125,7 @@ export default function RegistrationPage() {
             <GateRequests
               requests={gateRequests}
               registrations={registrations}
-              onApproved={onRegistered}
+              onApproved={(reg) => { addRegistration(reg); toast.success(`${reg.token} joined the queue`); }}
               onGone={(id) => setGateRequests((all) => all.filter((r) => r.id !== id))}
             />
           )}
@@ -134,6 +135,7 @@ export default function RegistrationPage() {
               setList={setFormList}
               registrations={registrations}
               categories={categories}
+              gateRequests={gateRequests}
               onRegistered={onRegistered}
             />
           )}
@@ -200,6 +202,12 @@ export default function RegistrationPage() {
                     className="bg-white border-evergreen/20"
                   />
                 </div>
+                {toConfirm && (
+                  <div className="flex gap-2 rounded-lg border border-gold bg-gold/10 p-3 text-sm text-evergreen" role="alert" data-testid="reg-to-confirm-warning">
+                    <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span>This team already has <b>{toConfirm.token}</b> ({toConfirm.church_name}) from the QR. Press வந்தாச்சு in the QR list instead.</span>
+                  </div>
+                )}
                 {duplicate && (
                   <div className="flex gap-2 rounded-lg border border-gold bg-gold/10 p-3 text-sm text-evergreen" role="alert" data-testid="reg-duplicate-warning">
                     <AlertTriangle className="w-5 h-5 text-goldDark flex-shrink-0" />

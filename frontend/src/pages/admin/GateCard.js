@@ -45,7 +45,7 @@ export default function GateCard() {
       </div>
       <p className="text-xs text-evergreen/60 mt-3">
         Open the gate QR screen on a phone or tablet at the entrance (logged in as registration or admin) and keep it on charge.
-        Each sign-up waits in the Registration panel until the desk presses வந்தாச்சு; only then does it get a token.
+        Each team gets its token at once, and joins the queue when the desk presses வந்தாச்சு in the Registration panel.
         Turning the switch off and on again makes every older QR and half-filled form stop working.
       </p>
     </Card>

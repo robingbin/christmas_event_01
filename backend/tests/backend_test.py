@@ -573,9 +573,9 @@ class TestGate:
 
             assert call("PUT", "gate", admin_token, json={"enabled": True}).json() == {"enabled": True}
             code = call("GET", "gate/code", reg_token).json()["code"]
-            # A made-up code, or an old minute, is refused
-            minute = int(code.split(".")[0])
-            for bad in ["", "abc", f"{minute}.000000000000", f"{minute - 5}.{code.split('.')[1]}"]:
+            # A made-up code, or an old one, is refused
+            slot = int(code.split(".")[0])
+            for bad in ["", "abc", f"{slot}.000000000000", f"{slot - 5}.{code.split('.')[1]}"]:
                 r = call("POST", "gate/ticket", json={"code": bad})
                 assert r.status_code == 400 and r.json()["detail"] == "code_expired", bad
             ticket = call("POST", "gate/ticket", json={"code": code}).json()["ticket"]

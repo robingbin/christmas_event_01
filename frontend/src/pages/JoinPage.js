@@ -7,7 +7,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { CheckCircle2, Loader2, QrCode, Ticket } from "lucide-react";
+import { CheckCircle2, Loader2, QrCode } from "lucide-react";
+import { QrBackdrop, QrPoster } from "@/components/QrScene";
 import themeLogo from "@/assets/theme-logo.webp";
 
 const TICKET_KEY = "gate_ticket";
@@ -34,20 +35,56 @@ function loadTicket() {
   return t && new Date(t.expires_at) > new Date() ? t : null;
 }
 
-/** Where a token stands now, from the public queue. */
-function placeOf(token, state) {
-  if (!state) return null;
-  if (state.now?.token === token) return { text: "இப்போது மேடையில்! 🎄", tone: "text-cranberry" };
-  if (state.next?.token === token) return { text: "அடுத்தது நீங்கள் — மேடை வாசலில் தயாராக இருங்கள்", tone: "text-cranberry" };
-  const i = state.waiting.findIndex((r) => r.token === token);
-  if (i >= 0) return { text: `உங்களுக்கு முன் ${i + 2} அணிகள்`, tone: "text-evergreen" };
-  if (state.completed.some((r) => r.token === token)) return { text: "நிகழ்ச்சி முடிந்தது. நன்றி!", tone: "text-evergreen/70" };
-  return { text: "நீக்கப்பட்டது — பதிவு மேசையை அணுகவும்", tone: "text-evergreen/70" };
+const queueOf = (state) => [state.now, state.next, ...state.waiting].filter(Boolean);
+
+/** This phone's main token: the number, its place, and the teams up to it in order. */
+function MyToken({ mine, state }) {
+  const is = (r) => r.id === mine.id;
+  const line = state && queueOf(state);
+  const at = line ? line.findIndex(is) : -1;
+  const done = state?.completed.some(is);
+  let place = "";
+  if (at === 0) place = "இப்போது நீங்கள் மேடையில்!";
+  else if (at === 1) place = "அடுத்தது நீங்கள் தான்";
+  else if (at > 1) place = `உங்களுக்கு முன் ${at} அணிகள்`;
+  else if (done) place = "நிகழ்ச்சி முடிந்தது. நன்றி!";
+  else if (state) place = "நீக்கப்பட்டது. பதிவு மேசையை அணுகவும்.";
+
+  return (
+    <Card className="bg-white overflow-hidden" data-testid={`join-token-${mine.token}`}>
+      <div className="p-5 text-center">
+        <p className="text-sm text-[#5A0B10]/70">உங்கள் token</p>
+        <p className="font-serif font-black text-cranberry leading-none whitespace-nowrap text-[clamp(2.5rem,14vw,4.5rem)]">{mine.token}</p>
+        <p className="mt-2 text-[#5A0B10] font-semibold">{mine.church_name}</p>
+        <p className="text-sm text-[#5A0B10]/70">{mine.category_name}</p>
+        {at > 0 && (
+          <p className="mt-4 text-[#5A0B10] text-lg">
+            வரிசையில் நீங்கள் <b className="text-3xl text-cranberry tabular-nums" data-testid="join-place">{at + 1}</b>-வது
+          </p>
+        )}
+        {place && <p className={`${at > 0 ? "mt-0.5" : "mt-4 text-lg"} font-medium text-[#5A0B10]`}>{place}</p>}
+      </div>
+      {at > 0 && (
+        <ol className="border-t border-[#5A0B10]/15 divide-y divide-[#5A0B10]/10" data-testid="join-line">
+          {line.slice(0, at + 1).map((r, i) => (
+            <li key={r.id} className={`flex items-center gap-3 px-4 py-2.5 text-[#5A0B10] ${i === at ? "bg-gold/25 font-bold" : ""}`}>
+              <span className="w-6 shrink-0 text-center font-bold tabular-nums">{i + 1}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block leading-snug [overflow-wrap:anywhere]">{r.church_name}</span>
+                <span className="block text-xs font-normal text-[#5A0B10]/75">{r.category_name}{i === 0 && " · இப்போது மேடையில்"}{i === at && " · நீங்கள்"}</span>
+              </span>
+              <span className="shrink-0 text-sm font-semibold tabular-nums">{r.token}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </Card>
+  );
 }
 
 /** Public page that a team opens by scanning the QR code at the entrance. */
 export default function JoinPage() {
-  const [phase, setPhase] = useState("checking"); // checking | form | scan | closed
+  const [phase, setPhase] = useState("checking"); // checking | form | done | scan | closed
   const [message, setMessage] = useState("");
   const [ticket, setTicket] = useState(loadTicket);
   const [tokens, setTokens] = useState(() => readJson(localStorage, TOKENS_KEY, []));
@@ -86,6 +123,14 @@ export default function JoinPage() {
     } catch { /* the next update or the 30 s refresh tries again */ }
   });
 
+  // One token in full: the one just made, else the newest still in the queue, else the newest finished.
+  // Older ones still in the queue get one line each. Removed ones are not shown.
+  const newest = [...tokens].reverse();
+  const inQueue = state ? newest.filter((t) => queueOf(state).some((r) => r.id === t.id)) : [];
+  const main = newest.find((t) => t.id === justGot?.id) || inQueue[0]
+    || newest.find((t) => state?.completed.some((r) => r.id === t.id));
+  const others = inQueue.filter((t) => t.id !== main?.id);
+
   const set = (k) => (v) => setForm((f) => ({ ...f, [k]: v }));
 
   const submit = async (e) => {
@@ -105,11 +150,15 @@ export default function JoinPage() {
         mobile: cleanMobile(form.mobile),
       });
       const mine = { id: data.id, token: data.token, church_name: data.church_name, category_name: data.category_name };
+      try { setState((await api.get("/public/state")).data); } catch { /* useLive tries again */ }
       const next = [...tokens.filter((x) => x.token !== data.token), mine];
       localStorage.setItem(TOKENS_KEY, JSON.stringify(next));
       setTokens(next);
-      setJustGot({ ...mine, existing: data.existing });
-      setForm((f) => ({ ...f, category_id: "" }));
+      setJustGot({ id: data.id, existing: data.existing });
+      // One scan, one registration: the next one starts from the QR again
+      sessionStorage.removeItem(TICKET_KEY);
+      setTicket(null);
+      setPhase("done");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       const c = errorCode(err);
@@ -120,58 +169,52 @@ export default function JoinPage() {
   };
 
   return (
-    <div className="min-h-screen cream-bg">
-      <header className="qr-theme-header text-cream px-4 py-3 text-center">
-        <img src={themeLogo} alt="" className="mx-auto h-24 w-auto drop-shadow-lg" />
-        <p className="mt-1 font-serif text-base font-bold leading-snug text-[#FFD54F]">{title || "கிறிஸ்துமஸ் போட்டிகள்"}</p>
-        <p className="text-sm text-cream/80">வாசல் பதிவு · Team registration</p>
+    <div className="min-h-screen bg-cream flex flex-col">
+      <header className="qr-theme-bg qr-theme-header text-cream px-4 pt-10 pb-4 text-center">
+        <QrBackdrop hills={false} />
+        <img src={themeLogo} alt="" className="relative mx-auto h-28 w-auto" />
+        <p className="qr-heading relative mt-2 text-lg text-balance">{title || "கிறிஸ்துமஸ் போட்டிகள்"}</p>
+        <p className="relative text-sm text-cream/80">வாசல் பதிவு · Team registration</p>
       </header>
 
-      <main className="max-w-md mx-auto p-4 space-y-4">
+      <main className="w-full max-w-md mx-auto p-4 pb-8 space-y-4 flex-1">
         {justGot && (
-          <Card className="p-5 text-center border-gold bg-white shadow-lg" data-testid="join-result">
-            <CheckCircle2 className="w-8 h-8 mx-auto text-evergreen" />
-            <p className="mt-1 text-evergreen font-medium">
-              {justGot.existing ? "இந்த அணி ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது" : "பதிவு முடிந்தது!"}
-            </p>
-            <p className="text-xs uppercase tracking-widest text-evergreen/60 mt-3">Token</p>
-            <p className="font-serif font-black text-cranberry leading-none text-[clamp(3rem,18vw,5.5rem)]" data-testid="join-result-token">{justGot.token}</p>
-            <p className="mt-2 text-evergreen font-semibold">{justGot.church_name}</p>
-            <p className="text-sm text-evergreen/70">{justGot.category_name}</p>
-            <p className="mt-4 text-sm bg-gold/15 rounded-md p-3 text-evergreen">
-              TV-யில் உங்கள் எண் வந்ததும் மேடை வாசலில் இந்த screen-ஐ காட்டவும்.
-            </p>
-          </Card>
+          <p className="flex items-center justify-center gap-2 pt-1 text-[#5A0B10] font-semibold" data-testid="join-result">
+            <CheckCircle2 className="w-5 h-5 shrink-0" />
+            {justGot.existing ? "இந்த அணி ஏற்கனவே பதிவு செய்யப்பட்டுள்ளது" : "பதிவு முடிந்தது!"}
+          </p>
         )}
 
-        {tokens.length > 0 && (
-          <Card className="p-4 bg-white" data-testid="join-my-tokens">
-            <h2 className="font-serif font-bold text-evergreen flex items-center gap-2"><Ticket className="w-4 h-4" /> உங்கள் token-கள்</h2>
-            <ul className="mt-2 divide-y divide-evergreen/10">
-              {tokens.map((t) => {
-                const place = placeOf(t.token, state);
-                return (
-                  <li key={t.token} className="py-2 flex items-center gap-3" data-testid={`join-token-${t.token}`}>
-                    <span className="font-serif font-black text-cranberry text-2xl w-28 shrink-0">{t.token}</span>
-                    <span className="min-w-0">
-                      <span className="block text-sm text-evergreen truncate">{t.church_name} · {t.category_name}</span>
-                      {place && <span className={`block text-sm font-medium ${place.tone}`}>{place.text}</span>}
-                    </span>
-                  </li>
-                );
-              })}
+        {phase === "checking" && (
+          <div className="flex justify-center py-10"><Loader2 className="w-8 h-8 animate-spin text-[#5A0B10]" /></div>
+        )}
+
+        {phase !== "checking" && phase !== "form" && main && <MyToken mine={main} state={state} />}
+
+        {phase !== "checking" && phase !== "form" && others.length > 0 && (
+          <Card className="bg-white px-4 py-3 text-[#5A0B10]" data-testid="join-others">
+            <p className="text-sm text-[#5A0B10]/75">இந்த phone-ல் முன்பு பதிவு செய்தவை</p>
+            <ul className="divide-y divide-[#5A0B10]/10">
+              {others.map((t) => (
+                <li key={t.id} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0"><b className="tabular-nums">{t.token}</b> <span className="text-sm">{t.category_name}</span></span>
+                  <span className="shrink-0 font-semibold">வரிசையில் {queueOf(state).findIndex((r) => r.id === t.id) + 1}-வது</span>
+                </li>
+              ))}
             </ul>
           </Card>
         )}
 
-        {phase === "checking" && (
-          <div className="flex justify-center py-10"><Loader2 className="w-8 h-8 animate-spin text-evergreen" /></div>
+        {(phase === "done" || (phase === "scan" && main)) && (
+          <p className="text-center text-sm text-[#5A0B10]" data-testid="join-again">
+            {message || "மீண்டும் பதிவு செய்ய, வாசலில் உள்ள QR code-ஐ scan செய்யவும்."}
+          </p>
         )}
 
-        {(phase === "scan" || phase === "closed") && (
+        {(phase === "closed" || (phase === "scan" && !main)) && (
           <Card className="p-6 bg-white text-center" data-testid="join-blocked">
-            <QrCode className="w-12 h-12 mx-auto text-evergreen/70" />
-            <p className="mt-3 text-evergreen font-medium">
+            <QrCode className="w-12 h-12 mx-auto text-[#5A0B10]/70" />
+            <p className="mt-3 text-[#5A0B10] font-medium">
               {message || "பதிவு செய்ய, போட்டி நடக்கும் இடத்தின் வாசலில் உள்ள QR code-ஐ scan செய்யவும்."}
             </p>
           </Card>
@@ -179,14 +222,14 @@ export default function JoinPage() {
 
         {phase === "form" && ticket && (
           <Card className="p-4 bg-white">
-            <h2 className="font-serif text-xl font-bold text-evergreen">{justGot ? "இன்னொரு போட்டிக்கு பதிவு" : "அணி விவரங்கள்"}</h2>
+            <h2 className="font-serif text-xl font-bold text-[#5A0B10]">அணி விவரங்கள்</h2>
             <form onSubmit={submit} className="mt-3 space-y-4" noValidate>
               <div className="space-y-1.5">
-                <Label htmlFor="join-church" className="text-evergreen">சபையின் பெயர் · Church name</Label>
+                <Label htmlFor="join-church" className="text-[#5A0B10]">சபையின் பெயர் · Church name</Label>
                 <ChurchInput id="join-church" value={form.church_name} onChange={set("church_name")} required placeholder="2 எழுத்து type செய்யவும்" className="bg-white h-11 text-base" data-testid="join-church" />
               </div>
               <fieldset className="space-y-1.5">
-                <legend className="text-sm font-medium text-evergreen mb-1.5">போட்டி · Category</legend>
+                <legend className="text-sm font-medium text-[#5A0B10] mb-1.5">போட்டி · Category</legend>
                 <div className="grid grid-cols-1 gap-2">
                   {categories.map((c) => (
                     <button
@@ -194,7 +237,7 @@ export default function JoinPage() {
                       type="button"
                       onClick={() => set("category_id")(c.id)}
                       aria-pressed={form.category_id === c.id}
-                      className={`text-left rounded-md border px-3 py-3 text-base ${form.category_id === c.id ? "bg-evergreen text-cream border-evergreen" : "bg-white text-evergreen border-evergreen/20"}`}
+                      className={`text-left rounded-md border px-3 py-3 text-base ${form.category_id === c.id ? "bg-[#5A0B10] text-cream border-[#5A0B10]" : "bg-white text-[#5A0B10] border-[#5A0B10]/20"}`}
                       data-testid={`join-category-${c.prefix}`}
                     >
                       {c.name}
@@ -203,11 +246,11 @@ export default function JoinPage() {
                 </div>
               </fieldset>
               <div className="space-y-1.5">
-                <Label htmlFor="join-incharge" className="text-evergreen">பொறுப்பாளர் பெயர் · Incharge</Label>
+                <Label htmlFor="join-incharge" className="text-[#5A0B10]">பொறுப்பாளர் பெயர் · Incharge</Label>
                 <Input id="join-incharge" value={form.incharge_name} onChange={(e) => set("incharge_name")(e.target.value)} required autoComplete="name" className="bg-white h-11 text-base" data-testid="join-incharge" />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="join-mobile" className="text-evergreen">கைபேசி எண் · Mobile</Label>
+                <Label htmlFor="join-mobile" className="text-[#5A0B10]">கைபேசி எண் · Mobile</Label>
                 <Input id="join-mobile" type="tel" inputMode="numeric" value={form.mobile} onChange={(e) => set("mobile")(e.target.value)} required autoComplete="tel" placeholder="10 இலக்க எண்" className="bg-white h-11 text-base" data-testid="join-mobile" />
               </div>
               {message && <p role="alert" className="text-sm text-cranberry font-medium" data-testid="join-message">{message}</p>}
@@ -218,6 +261,7 @@ export default function JoinPage() {
           </Card>
         )}
       </main>
+      <footer><QrPoster /></footer>
     </div>
   );
 }

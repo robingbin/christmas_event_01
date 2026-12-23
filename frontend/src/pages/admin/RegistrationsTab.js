@@ -217,7 +217,7 @@ export default function RegistrationsTab() {
               <Label className="text-evergreen">Mobile</Label>
               <Input value={form.mobile} onChange={(e) => setForm({ ...form, mobile: e.target.value })} data-testid="admin-reg-add-mobile-input" type="tel" />
             </div>
-            {duplicate && <p className="text-sm text-cranberry" role="alert">This church already has {duplicate.token} in this category.</p>}
+            {duplicate && <p className="text-sm text-cranberry" role="alert">This church or phone number already has {duplicate.token} ({duplicate.church_name}) in this category.</p>}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAddOpen(false)}>Cancel</Button>

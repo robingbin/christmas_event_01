@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import api, { PANELS } from "@/lib/api";
 import { useLive } from "@/lib/useLive";
+import { useWakeLock } from "@/lib/useWakeLock";
 import { Link } from "react-router-dom";
 import { Loader2 } from "lucide-react";
+import { QrBackdrop, QrPoster } from "@/components/QrScene";
 import themeLogo from "@/assets/theme-logo.webp";
 
 /**
- * Shown on a phone or tablet at the entrance. The QR code changes every minute,
+ * Shown on a phone or tablet at the entrance. The QR code changes every 30 seconds,
  * so only someone standing here can scan a working one.
  */
 export default function GateQrPage() {
@@ -22,7 +24,7 @@ export default function GateQrPage() {
       setGate(data);
       if (data.enabled) {
         const url = `${window.location.origin}/join?c=${encodeURIComponent(data.code)}`;
-        setQr(await QRCode.toDataURL(url, { width: 720, margin: 1, errorCorrectionLevel: "M", color: { dark: "#3D0505", light: "#ffffff" } }));
+        setQr(await QRCode.toDataURL(url, { width: 720, margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } }));
         setLeft(Math.ceil(data.next_in));
         clearTimeout(timer.current);
         timer.current = setTimeout(load, (data.next_in + 0.5) * 1000); // the next code
@@ -39,48 +41,49 @@ export default function GateQrPage() {
     return () => clearInterval(t);
   }, []);
 
-  // Keep the screen awake where the browser allows it
-  useEffect(() => {
-    let lock = null;
-    const ask = async () => {
-      try { if (document.visibilityState === "visible" && navigator.wakeLock) lock = await navigator.wakeLock.request("screen"); } catch { /* not allowed */ }
-    };
-    ask();
-    document.addEventListener("visibilitychange", ask);
-    return () => { document.removeEventListener("visibilitychange", ask); lock?.release?.(); };
-  }, []);
+  useWakeLock();
 
   return (
-    <div className="min-h-screen qr-theme-bg text-cream flex flex-col items-center justify-center p-4 gap-4 text-center" data-testid="gate-qr-page">
-      {gate === null && <Loader2 className="w-10 h-10 animate-spin text-gold" />}
+    <div className="qr-theme-bg qr-gate text-cream text-center" data-testid="gate-qr-page">
+      <QrBackdrop />
+      <main className="qr-gate-main">
+        <img src={themeLogo} alt="5வது ஆண்டு மாபெரும் களியல் கோலாட்டம் மற்றும் வானத்தின் கீதங்கள் 2026" className="qr-badge" />
 
-      {gate && !gate.enabled && (
-        <div className="relative max-w-sm space-y-3" data-testid="gate-qr-off">
-          <p className="font-serif text-2xl font-bold">வாசல் பதிவு மூடப்பட்டுள்ளது</p>
-          <p className="text-cream/80">Gate registration is off. An admin can turn it on in Admin → Settings.</p>
-          <Link to={PANELS.registration} className="inline-block underline text-gold">Back to the desk</Link>
-        </div>
-      )}
+        <div className="qr-center">
+          <p className="qr-heading qr-host">சொத்தவிளை C.S.I. திருச்சபை</p>
+          <p className="qr-host-sub">திருச்சபை மக்களும் வாலிபர்களும் இணைந்து நடத்தும்</p>
 
-      {gate?.enabled && (
-        <>
-          <img src={themeLogo} alt="" className="relative h-[min(18vw,11vh)] w-auto drop-shadow-lg" />
-          <p className="relative font-serif font-bold text-gold text-[clamp(1.6rem,6vw,3rem)] leading-tight">பதிவு செய்ய scan செய்யவும்</p>
-          <p className="relative text-cream/85 text-[clamp(1rem,3vw,1.4rem)]">Scan to register your team</p>
-          {qr && (
-            <img
-              src={qr}
-              alt="Registration QR code"
-              className="relative bg-white rounded-xl p-3 ring-4 ring-[#E8B43A] w-[min(82vw,calc(100dvh-15rem-11vh))] h-auto"
-              data-testid="gate-qr-image"
-              data-code={gate.code}
-            />
+          <div className="qr-action">
+          {gate === null && <Loader2 className="w-10 h-10 animate-spin text-[#FFCF5C]" />}
+
+          {gate && !gate.enabled && (
+            <div className="max-w-sm px-4 space-y-3" data-testid="gate-qr-off">
+              <p className="qr-heading text-2xl">வாசல் பதிவு மூடப்பட்டுள்ளது</p>
+              <p className="text-cream/85">Gate registration is off. An admin can turn it on in Admin → Settings.</p>
+              <Link to={PANELS.registration} className="inline-block underline text-[#FFCF5C]">Back to the desk</Link>
+            </div>
           )}
-          <p className="relative text-cream/80 text-sm" data-testid="gate-qr-countdown">
-            QR மாறும் நேரம்: {left} வினாடி · This code changes every minute
-          </p>
-        </>
-      )}
+
+          {gate?.enabled && (
+            <>
+              <h1 className="qr-heading">பதிவுக்கு ஸ்கேன் செய்யவும்</h1>
+              <p className="qr-en">Scan to register your team</p>
+              {qr && (
+                <div className="qr-card">
+                  <img src={qr} alt="Registration QR code" data-testid="gate-qr-image" data-code={gate.code} />
+                </div>
+              )}
+              <div className="qr-timer" data-testid="gate-qr-countdown">
+                <p className="tabular-nums">புதிய QR இன்னும் <b>{left}</b> வினாடிகளில்</p>
+                <div className="qr-bar" aria-hidden="true"><span style={{ transform: `scaleX(${Math.min(1, left / 30)})` }} /></div>
+              </div>
+            </>
+          )}
+          </div>
+        </div>
+
+        <QrPoster />
+      </main>
     </div>
   );
 }

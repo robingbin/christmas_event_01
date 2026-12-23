@@ -6,6 +6,7 @@ import RegistrationPage from "@/pages/RegistrationPage";
 import JudgePage from "@/pages/JudgePage";
 import AdminDashboard from "@/pages/AdminDashboard";
 import JoinPage from "@/pages/JoinPage";
+import StagePage from "@/pages/StagePage";
 import GateQrPage from "@/pages/GateQrPage";
 import { PANELS } from "@/lib/api";
 import { Toaster } from "@/components/ui/sonner";
@@ -19,6 +20,7 @@ function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/app" element={<Navigate to="/login" replace />} />
         <Route path="/join" element={<JoinPage />} />
+        <Route path="/stage" element={<StagePage />} />
         <Route path={`${PANELS.registration}/gate`} element={<ProtectedRoute role="registration"><GateQrPage /></ProtectedRoute>} />
         <Route path={PANELS.registration} element={<ProtectedRoute role="registration"><RegistrationPage /></ProtectedRoute>} />
         <Route path={PANELS.judge} element={<ProtectedRoute role="judge"><JudgePage /></ProtectedRoute>} />

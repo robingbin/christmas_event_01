@@ -700,11 +700,11 @@ async def set_form_link(body: FormLink, user: dict = Depends(require_role("admin
 
 
 # ============= Gate: teams register themselves at the entrance =============
-# A screen at the entrance shows a QR code that changes every minute. Scanning it gives the phone a
+# A screen at the entrance shows a QR code that changes every 30 seconds. Scanning it gives the phone a
 # ticket for a few minutes to fill in the form, so a photo of the QR sent elsewhere soon stops working.
 # Turning the gate off, or on again, makes every older code and ticket useless.
-GATE_CODE_SECONDS = 60
-GATE_CODE_GRACE = 2          # a code is accepted for this many minutes after it was shown
+GATE_CODE_SECONDS = 30
+GATE_CODE_GRACE = 2          # the last this many codes still work, so a code lives 60-90 seconds
 GATE_TICKET_MINUTES = 15
 GATE_TICKET_LIMIT = 4        # registrations one scan can make (a team may enter more than one category)
 GATE_TICKET_KEY = hashlib.sha256((JWT_SECRET + ":gate-ticket").encode()).hexdigest()  # never valid as a login
@@ -715,20 +715,20 @@ async def _gate() -> dict:
 def _gate_version(gate: dict) -> str:
     return hashlib.sha256(gate.get("secret", "").encode()).hexdigest()[:12]
 
-def _gate_code(secret: str, minute: int) -> str:
-    sig = hmac.new(secret.encode(), str(minute).encode(), hashlib.sha256).hexdigest()[:12]
-    return f"{minute}.{sig}"
+def _gate_code(secret: str, slot: int) -> str:
+    sig = hmac.new(secret.encode(), str(slot).encode(), hashlib.sha256).hexdigest()[:12]
+    return f"{slot}.{sig}"
 
 def _gate_code_ok(gate: dict, code: str) -> bool:
     try:
-        minute_text, _ = code.split(".", 1)
-        minute = int(minute_text)
+        slot_text, _ = code.split(".", 1)
+        slot = int(slot_text)
     except ValueError:
         return False
     now = int(time.time() // GATE_CODE_SECONDS)
-    if not (now - GATE_CODE_GRACE <= minute <= now):
+    if not (now - GATE_CODE_GRACE <= slot <= now):
         return False
-    return hmac.compare_digest(_gate_code(gate["secret"], minute), code)
+    return hmac.compare_digest(_gate_code(gate["secret"], slot), code)
 
 def _clean_mobile(value: str) -> str:
     digits = re.sub(r"\D", "", value or "")
@@ -770,10 +770,10 @@ async def gate_code(_: dict = Depends(require_role("admin", "registration"))):
     if not gate.get("enabled"):
         return {"enabled": False}
     now = time.time()
-    minute = int(now // GATE_CODE_SECONDS)
+    slot = int(now // GATE_CODE_SECONDS)
     return {
         "enabled": True,
-        "code": _gate_code(gate["secret"], minute),
+        "code": _gate_code(gate["secret"], slot),
         "next_in": round(GATE_CODE_SECONDS - now % GATE_CODE_SECONDS, 1),
     }
 

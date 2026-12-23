@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700;800&family=Noto+Serif+Tamil:wght@800&family=Baloo+Thambi+2:wght@700&family=Poppins:wght@400;500;600;700;800;900&family=Great+Vibes&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800;900&family=Outfit:wght@300;400;500;600;700;800&family=Noto+Sans+Tamil:wght@400;500;600;700;800&family=Noto+Serif+Tamil:wght@800&family=Baloo+Thambi+2:wght@700;800&family=Poppins:wght@400;500;600;700;800;900&family=Great+Vibes&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -297,19 +297,102 @@ code {
     .compact-table th, .compact-table td { padding: 8px 5px; }
 }
 
-/* Gate QR screen and the team's phone page: maroon and gold, from the event banner */
+/* Gate QR screen and the team's phone page: maroon and gold.
+   Sizes are multiples of --u, so the whole composition scales as one. */
 .qr-theme-bg {
-    background-color: #2A0505;
-    background-image:
-        radial-gradient(ellipse at center, transparent 35%, rgba(25,2,2,0.6) 100%),
-        linear-gradient(rgba(35,4,4,0.58), rgba(35,4,4,0.58)),
-        url('./assets/theme-banner.webp');
-    background-size: cover, cover, cover;
-    background-position: center;
-    background-repeat: no-repeat;
+    position: relative;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 100%, #7A1719 0%, #4E0C12 45%, #2B060B 100%);
 }
-.qr-theme-header {
-    background: linear-gradient(180deg, #7A1212 0%, #4A0808 100%);
-    border-bottom: 3px solid #E8B43A;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+.qr-backdrop { position: absolute; inset: 0; pointer-events: none; }
+.qr-stars { position: absolute; inset: 0; width: 100%; height: 75%; }
+.qr-lights {
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: calc(var(--u) * 64);
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 70' preserveAspectRatio='none'%3E%3Cpath d='M0 6Q120 56 240 6' fill='none' stroke='%238C3A24' stroke-width='2'/%3E%3Ccircle cx='20' cy='24' r='13' fill='%23FFC94D' opacity='.16'/%3E%3Crect x='17' y='13' width='6' height='6' rx='1.5' fill='%238C3A24'/%3E%3Cellipse cx='20' cy='25' rx='5' ry='7' fill='%23FFC94D'/%3E%3Ccircle cx='60' cy='38' r='13' fill='%23FF7A59' opacity='.16'/%3E%3Crect x='57' y='27' width='6' height='6' rx='1.5' fill='%238C3A24'/%3E%3Cellipse cx='60' cy='39' rx='5' ry='7' fill='%23FF7A59'/%3E%3Ccircle cx='100' cy='44' r='13' fill='%23FFE9BF' opacity='.16'/%3E%3Crect x='97' y='33' width='6' height='6' rx='1.5' fill='%238C3A24'/%3E%3Cellipse cx='100' cy='45' rx='5' ry='7' fill='%23FFE9BF'/%3E%3Ccircle cx='140' cy='44' r='13' fill='%23FFC94D' opacity='.16'/%3E%3Crect x='137' y='33' width='6' height='6' rx='1.5' fill='%238C3A24'/%3E%3Cellipse cx='140' cy='45' rx='5' ry='7' fill='%23FFC94D'/%3E%3Ccircle cx='180' cy='38' r='13' fill='%23FF7A59' opacity='.16'/%3E%3Crect x='177' y='27' width='6' height='6' rx='1.5' fill='%238C3A24'/%3E%3Cellipse cx='180' cy='39' rx='5' ry='7' fill='%23FF7A59'/%3E%3Ccircle cx='220' cy='24' r='13' fill='%23FFE9BF' opacity='.16'/%3E%3Crect x='217' y='13' width='6' height='6' rx='1.5' fill='%238C3A24'/%3E%3Cellipse cx='220' cy='25' rx='5' ry='7' fill='%23FFE9BF'/%3E%3C/svg%3E") 0 0 / calc(var(--u) * 219) 100% round;
 }
+.qr-hills { position: absolute; left: 0; bottom: 0; width: 100%; height: calc(var(--u) * 130); }
+
+.qr-gate { /* upright: one column */
+    --u: min(100vw / 820, 100dvh / 1500);
+    height: 100dvh;
+}
+.qr-gate-main {
+    position: relative;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: calc(var(--u) * 66);
+}
+.qr-gate .qr-badge { display: none; } /* the poster below has it */
+.qr-heading.qr-host { font-size: calc(var(--u) * 49); font-weight: 800; line-height: 1.15; white-space: nowrap; color: #FFFFFF; }
+.qr-center { display: flex; flex-direction: column; align-items: center; margin: auto 0; }
+.qr-host-sub { font-size: calc(var(--u) * 25); line-height: 1.4; white-space: nowrap; color: rgba(255, 243, 222, 0.85); }
+.qr-action { display: flex; flex-direction: column; align-items: center; margin-top: calc(var(--u) * 14); }
+.qr-action h1 { font-size: calc(var(--u) * 47); white-space: nowrap; }
+.qr-en { font-size: calc(var(--u) * 28); line-height: 1.4; color: rgba(255, 243, 222, 0.85); }
+.qr-heading {
+    font-family: "Baloo Thambi 2", "Noto Sans Tamil", sans-serif;
+    font-weight: 700;
+    line-height: 1.2;
+    color: #FFCF5C;
+}
+.qr-card {
+    box-sizing: border-box;
+    width: calc(var(--u) * 640);
+    margin-top: calc(var(--u) * 18);
+    padding: calc(var(--u) * 26);
+    border-radius: calc(var(--u) * 36);
+    background: #FFFFFF;
+    box-shadow: 0 0 0 calc(var(--u) * 7) #E9B044, 0 calc(var(--u) * 16) calc(var(--u) * 60) rgba(15, 0, 3, 0.55);
+}
+.qr-card img { display: block; width: 100%; }
+.qr-timer { width: calc(var(--u) * 560); margin-top: calc(var(--u) * 30); }
+.qr-timer p { font-family: "Baloo Thambi 2", "Noto Sans Tamil", sans-serif; font-weight: 700; font-size: calc(var(--u) * 31); line-height: 1.35; white-space: nowrap; }
+.qr-timer b { color: #FFCF5C; }
+.qr-bar { height: calc(var(--u) * 9); margin-top: calc(var(--u) * 6); border-radius: 99px; background: rgba(255, 243, 222, 0.16); overflow: hidden; }
+.qr-bar span { display: block; height: 100%; border-radius: 99px; background: #E9B044; transform-origin: left; transition: transform 1s linear; }
+.qr-poster { display: block; width: 100%; height: auto; border-top: 2px solid #E9B044; }
+.qr-gate .qr-poster { flex: none; width: 100vw; max-height: calc(100dvh - var(--u) * 1050); object-fit: contain; }
+
+/* Too wide for the poster to reach both edges: show it as a framed picture */
+@media (min-aspect-ratio: 29/50) {
+    .qr-gate .qr-poster {
+        width: calc(var(--u) * 760);
+        max-height: none;
+        margin-bottom: calc(var(--u) * 34);
+        border: calc(var(--u) * 4) solid #E9B044;
+        border-radius: calc(var(--u) * 16);
+        box-shadow: 0 calc(var(--u) * 12) calc(var(--u) * 40) rgba(15, 0, 3, 0.5);
+    }
+}
+
+/* Wide: titles, QR and countdown in the centre, badge on the left, poster on the right */
+@media (min-aspect-ratio: 6/5) {
+    .qr-gate { --u: min(100vw / 1600, 100dvh / 900); }
+    .qr-gate-main {
+        width: calc(var(--u) * 1600);
+        margin: 0 auto;
+        padding-top: calc(var(--u) * 56);
+        display: grid;
+        grid-template: 1fr / minmax(0, 1fr) calc(var(--u) * 540) minmax(0, 1fr);
+    }
+    .qr-gate .qr-badge { display: block; width: calc(var(--u) * 400); height: auto; place-self: center; }
+    .qr-center { margin: 0; align-self: center; }
+    .qr-heading.qr-host { font-size: calc(var(--u) * 74); line-height: 1.1; }
+    .qr-host-sub { font-size: calc(var(--u) * 24); }
+    .qr-action { margin-top: calc(var(--u) * 6); }
+    .qr-action h1 { font-size: calc(var(--u) * 48); }
+    .qr-en { font-size: calc(var(--u) * 24); }
+    .qr-card { width: calc(var(--u) * 505); margin-top: calc(var(--u) * 12); }
+    .qr-timer { margin-top: calc(var(--u) * 18); }
+    .qr-gate .qr-poster {
+        place-self: center;
+        width: calc(var(--u) * 480);
+        margin: 0;
+    }
+}
+
+.qr-theme-header { --u: 0.55px; }

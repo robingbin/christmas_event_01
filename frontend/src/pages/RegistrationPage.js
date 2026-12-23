@@ -185,7 +185,7 @@ export default function RegistrationPage() {
                 {duplicate && (
                   <div className="flex gap-2 rounded-lg border border-gold bg-gold/10 p-3 text-sm text-evergreen" role="alert" data-testid="reg-duplicate-warning">
                     <AlertTriangle className="w-5 h-5 text-goldDark flex-shrink-0" />
-                    <span>This church already has <b>{duplicate.token}</b> in this category. Register again only if it is a second team.</span>
+                    <span>This church or phone number already has <b>{duplicate.token}</b> ({duplicate.church_name}) in this category. Register again only if it is a second team.</span>
                   </div>
                 )}
                 <Button
